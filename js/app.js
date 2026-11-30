@@ -1,5 +1,5 @@
 /* App shell: start-up, header, tabs, admin/owner login, sync loop, in-app browser screen. */
-import { S, hooks, loadLocal, saveTokens, sync, flush, syncPill, cur, isAdmin, isOwner, anyDirty, backup, tabGuard } from "./state.js";
+import { S, hooks, loadLocal, saveTokens, sync, flush, syncPill, cur, isAdmin, isOwner, anyDirty, backup, tabGuard, store } from "./state.js";
 import { rpc } from "./api.js";
 import { $, el, pill, msg, openModal, closeModal, errText, labelTables, confirmBox, toast } from "./ui.js";
 import { renderCount, withPin, loadMaster, loadBranch, roleName, kindShort } from "./count.js";
@@ -281,6 +281,11 @@ async function init() {
   try { await sync(); } catch (e) { }
   if (isAdmin()) { try { await loadAdmin(); } catch (e) { if (e.code === "AUTH") { S.admin = null; saveTokens(); } } }
   if (S.skus == null && (isAdmin() || Object.keys(S.tokens).length)) { try { await loadMaster(); } catch (e) { } }
+  /* no warehouse counts with the plant code any more: a plant-code count left open on this device must not take over
+     the first page. Unsent counts are still sent in the background. */
+  if (S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length && !whMode() && !isAdmin() && cur()) {
+    S.mine.active = null; S.start = null; S.step = ""; backup(); store("mw-plant", null); S.plantPad = false;
+  }
   var m = cur(); if (m) { try { await loadBranch(m.branch); } catch (e) { } }
   if (supMode() && S.tab === "count" && !cur()) S.tab = "sup";
   render(); syncPill();
