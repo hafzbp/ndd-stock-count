@@ -16,7 +16,7 @@ The first page asks **Who are you?** with three tiles: Warehouse team (username 
 | Warehouse people (NDD on **Username and PIN**) | Warehouse team tile: username (e.g. `ravi.1503`) + 6-digit PIN. The phone remembers the last username, so next time only the PIN. **Done** or 5 minutes without use logs out | Logistic Officer: record stock movements (LSH). Warehouse Admin / Supervisor: daily count. Ops Manager: everything, close the day, approve corrections, explain differences, add people |
 | Counter (NDD still on **plant code**) | "NDD still on the plant code" tile (a phone that used it opens there directly) | Count, scan, photos, sign, submit |
 | Monthly stock take helpers | Admin, Supervisor or OM logs in and taps "Join stock take" on Today; the phone is then open for counting | Ops or Finance count, names, signatures (as before) |
-| HQ | HQ tile or the HQ button: email + password (superadmin, HQ admin, HQ Finance). Old shared passwords work until the superadmin switches them off | Run everything; superadmin manages HQ accounts |
+| HQ | HQ tile or the HQ button: email + password (superadmin, HQ admin, HQ Finance). Old shared passwords work until the superadmin switches them off | Run everything; superadmin manages HQ accounts and adds warehouses (Setup → People → + Add warehouse: name, SAP plant code, login, first accounts with temporary PINs) |
 | Anyone | Dashboard link | What Settings → Public dashboard allows |
 
 HQ menu: **Overview · Stock · Count (Daily, Monthly, live counts, count here) · KPI · Setup (Settings, People, HQ accounts)**.

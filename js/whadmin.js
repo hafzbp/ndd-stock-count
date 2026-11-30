@@ -149,11 +149,78 @@ function openingView(app, b, L) {
 }
 
 /* ---------- Setup → People ---------- */
+function isSuper() { var a = S.admin || {}; return a.kind === "owner" && (!a.user || a.user.role === "superadmin"); }
+var ACC = [["om", "om", "OM"], ["admin", "admin", "Admin"], ["sup", "spv", "Supervisor"], ["lo", "lo", "LO"]];
+/* superadmin: a new warehouse (name, plant code, login) and its first accounts in one step */
+function addWarehouse() {
+  openModal(function (sh) {
+    var nm = el("input", { value: "NDD ", placeholder: "NDD Kota Bharu", "aria-label": "Warehouse name" });
+    var pl = el("input", { placeholder: "1516", inputmode: "numeric", maxlength: "4", "aria-label": "Plant code", style: "max-width:140px" });
+    var mode = el("select", { "aria-label": "Login" }, [["people", "Username and PIN"], ["plant", "Plant code (old way)"]].map(function (o) { return el("option", { value: o[0], text: o[1] }); }));
+    var lsh = el("input", { type: "checkbox" });
+    var err = el("div", { class: "small", style: "color:var(--bad);min-height:18px;margin-top:6px" });
+    var rows = ACC.map(function (a) {
+      var on = el("input", { type: "checkbox", checked: a[0] !== "lo" }), n = el("input", { "aria-label": a[2] + " name" }), u = el("span", { class: "small muted num" });
+      return { a: a, on: on, n: n, u: u, touched: false };
+    });
+    function short() { return nm.value.trim().replace(/^NDD\s+/i, ""); }
+    function upd() {
+      var p = pl.value.trim(), people = mode.value === "people";
+      rows.forEach(function (r) {
+        if (!r.touched) r.n.value = r.a[2] + (short() ? " " + short() : "");
+        r.u.textContent = r.a[1] + "." + (p || "____");
+        r.on.disabled = !people; r.n.disabled = !people || !r.on.checked;
+      });
+      if (!people) lsh.checked = false; lsh.disabled = !people;
+    }
+    rows.forEach(function (r) { r.n.addEventListener("input", function () { r.touched = true; }); r.on.addEventListener("change", upd); });
+    [nm, pl].forEach(function (x) { x.addEventListener("input", upd); }); mode.addEventListener("change", upd);
+    var tbl = el("div", { class: "accrows" }, rows.map(function (r) {
+      return el("label", { class: "accrow" }, r.on, el("b", { text: r.a[2] }), r.n, r.u);
+    }));
+    var save = el("button", { class: "btn primary", style: "flex:2", text: "Create warehouse", onclick: async function () {
+      err.textContent = "";
+      var people = mode.value === "people" ? rows.filter(function (r) { return r.on.checked; }).map(function (r) { return { role: r.a[0], name: r.n.value.trim(), username: r.a[1] + "." + pl.value.trim() }; }) : [];
+      save.disabled = true; save.textContent = "Creating…";
+      try {
+        var r = await rpc("admin_branch_create", { p_token: tok(), p_name: nm.value, p_plant: pl.value, p_login_mode: mode.value, p_lsh: lsh.checked, p_people: people });
+        closeModal(); H().lsh = null; H().people = null; H().pBr = r.branch; hooks.render();
+        setTimeout(function () { showAccounts(r); }, 250);
+      } catch (e) { err.textContent = errText(e); save.disabled = false; save.textContent = "Create warehouse"; }
+    } });
+    sh.append(el("h3", { text: "Add warehouse" }),
+      el("p", { class: "small muted", style: "margin-top:0", text: "Name and SAP plant code, how its people log in, and the first accounts. Each account gets a temporary PIN, shown once." }),
+      el("label", { class: "wl-lab", text: "Warehouse name" }), nm, el("div", { style: "height:8px" }),
+      el("div", { class: "row", style: "gap:12px;align-items:flex-end;flex-wrap:wrap" },
+        el("div", {}, el("label", { class: "wl-lab", text: "Plant code (SAP)" }), pl),
+        el("div", { style: "flex:1;min-width:180px" }, el("label", { class: "wl-lab", text: "Login" }), mode)),
+      el("label", { class: "row", style: "gap:8px;margin:10px 0 0;align-items:center" }, lsh, el("span", { text: "Stock (LSH) on from today" })),
+      el("h4", { style: "margin:16px 0 6px", text: "Accounts to create now" }), tbl,
+      el("p", { class: "small muted", text: "More people later: People → Add person. Ops Managers can add their own Admin, Supervisor and LO." }),
+      err, el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "btn", style: "flex:1", text: "Cancel", onclick: closeModal }), save));
+    upd(); setTimeout(function () { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 60);
+  });
+}
+function showAccounts(r) {
+  var txt = r.branch + " (plant " + r.plant + ")\n" + (r.people || []).map(function (p) { return p.name + " · " + p.username + " · PIN " + p.tempPin; }).join("\n");
+  openModal(function (sh) {
+    sh.append(el("h3", { text: r.branch + " is ready" }),
+      el("p", { class: "small muted", style: "margin-top:0", text: "Plant " + r.plant + " · " + (r.loginMode === "people" ? "Username and PIN" : "Plant code") + ". Temporary PINs are shown only now: give each one to the person directly (not in a group chat). They choose their own PIN at the first login." }),
+      (r.people || []).length ? el("div", { class: "card", style: "padding:10px" }, (r.people || []).map(function (p) {
+        return el("div", { class: "row", style: "justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)" },
+          el("div", {}, el("b", { text: p.username }), el("div", { class: "small muted", text: p.name })), el("b", { class: "num", style: "font-size:18px", text: p.tempPin }));
+      })) : el("p", { text: "No accounts made. Add people under People." }),
+      el("div", { class: "row", style: "margin-top:12px" },
+        (r.people || []).length ? el("button", { class: "btn", style: "flex:1", text: "Copy", onclick: function () { try { navigator.clipboard.writeText(txt); toast("Copied"); } catch (e) { } } }) : null,
+        el("button", { class: "btn primary", style: "flex:1", text: "Done", onclick: closeModal })));
+  });
+}
 export function renderPeopleAdmin(app) {
   var h = H(), L = h.lsh;
   if (!L) { app.append(el("p", { class: "center muted", text: "Loading…" })); load("lsh", function () { return rpc("admin_lsh", { p_token: tok() }); }); return; }
   if (L.error) { app.append(el("div", { class: "card", text: L.error })); return; }
   app.append(el("div", { class: "banner", text: "Warehouses on “Username and PIN” log in on the first page with their own username; the others keep the plant code. Stock (LSH) needs Username and PIN." }));
+  if (isSuper()) app.append(el("div", { class: "row", style: "justify-content:flex-end;margin:0 0 10px" }, el("button", { class: "btn primary", text: "+ Add warehouse", onclick: addWarehouse })));
   var tb = el("table", { class: "tbl" });
   tb.append(el("thead", {}, el("tr", {}, ["Warehouse", "Login", "Stock (LSH)", "Cut-off", "People", ""].map(function (x) { return el("th", { text: x }); }))));
   var body = el("tbody");

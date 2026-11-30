@@ -512,3 +512,8 @@ button.wh-line{cursor:pointer}
 .wl-tile.muted{background:transparent;border-style:dashed}
 .wl-back{padding:0;font-weight:600}
 .wl-lab{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
+
+/* add warehouse (v2.22) */
+.accrow{display:grid;grid-template-columns:22px 92px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.accrow input[type=checkbox]{width:18px;height:18px}
+.accrow .num{min-width:84px;text-align:right}

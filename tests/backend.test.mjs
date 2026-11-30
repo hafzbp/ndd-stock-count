@@ -641,5 +641,20 @@ await t("import a result Excel from the previous app as a closed stock take", as
   await rejects(rpc("admin_import_take", { p_token: ADM2, p_payload: P }), /Already imported/);
 });
 
+await t("superadmin adds a warehouse with its plant code and first accounts; plant codes stay unique; a failed account undoes the warehouse", async () => {
+  const O = (await rpc("admin_login", { p_password: "OwnerPass1" })).token; assert.ok(O);
+  const r = await rpc("admin_branch_create", { p_token: O, p_name: "  NDD   Kota Bharu ", p_plant: "1516", p_login_mode: "people", p_lsh: false,
+    p_people: [{ role: "om", name: "OM Kota Bharu", username: "om.1516" }, { role: "admin", name: "Admin Kota Bharu", username: "admin.1516" }] });
+  assert.equal(r.branch, "NDD Kota Bharu"); assert.equal(r.people.length, 2); assert.match(r.people[1].tempPin, /^[0-9]{6}$/);
+  const b = (await db.query("select plants, login_mode from public.branches where name = 'NDD Kota Bharu'")).rows[0];
+  assert.deepEqual(b.plants, ["1516"]); assert.equal(b.login_mode, "people");
+  const li = await rpc("user_login", { p_user: "admin.1516", p_pin: r.people[1].tempPin }); assert.equal(li.ok, true); assert.equal(li.mustChange, true);
+  await rejects(rpc("admin_branch_create", { p_token: O, p_name: "NDD Other", p_plant: "1516" }), /already belongs to NDD Kota Bharu/);
+  await rejects(rpc("admin_branch_create", { p_token: O, p_name: "NDD Kota Bharu", p_plant: "1517" }), /already a warehouse/);
+  await rejects(rpc("admin_branch_create", { p_token: O, p_name: "NDD X", p_plant: "15a" }), /4 digits/);
+  await rejects(rpc("admin_branch_create", { p_token: O, p_name: "NDD Y", p_plant: "1518", p_people: [{ role: "admin", name: "Z", username: "admin.1516" }] }), /taken/);
+  assert.equal((await db.query("select count(*)::int n from public.branches where name = 'NDD Y'")).rows[0].n, 0, "nothing half-made when an account fails");
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
