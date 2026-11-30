@@ -545,7 +545,7 @@ function renderStart(app) {
     if (S.take && S.take.status === "closed") keys = keys.filter(function (k) { return ss[k].dirty; });
     keys = keys.filter(function (k) { return ss[k].dirty || !(S.take && S.take.status === "closed"); });
     /* the first page is "Who are you?"; only a phone whose last login was the plant code (or that has a count to continue) opens on the plant code */
-    if (S.plantPad == null) S.plantPad = !!store("mw-plant") || keys.length > 0;
+    if (S.plantPad == null) S.plantPad = (!!store("mw-plant") && !(S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length)) || keys.length > 0;
     if (!S.plantPad && hooks.renderLogin) { hooks.renderLogin(app); return; }
     var wrap = el("div", { class: "cstart" });
     wrap.append(el("p", { class: "center", style: "margin:0 0 12px" }, el("button", { class: "link strong", text: "Have a username? Log in", onclick: function () { S.plantPad = false; if (S.wh) S.wh.login = {}; store("mw-plant", null); hooks.render(); window.scrollTo(0, 0); } })));

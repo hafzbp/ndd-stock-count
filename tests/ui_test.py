@@ -263,7 +263,7 @@ with sync_playwright() as p:
 
     print("counter log out / log in again")
     check("counter header: only Log out (no HQ login, no Dashboard)", op.inner_text("#lockBtn").strip() == "Log out" and not op.is_visible("#dashBtn"), op.inner_text("header"))
-    check("credit line right under the title", op.inner_text("header .ttl").split("\n")[:2] == ["My Warehouse", "Built by TaskForce Team 🐯"], op.inner_text("header .ttl"))
+    check("credit line right under the title", op.inner_text("header .ttl").split("\n")[:2] == ["MY Warehouse", "Built by TaskForce Team 🐯"], op.inner_text("header .ttl"))
     op.context.set_offline(True); op.click(".seg button:text-is('All')"); op.wait_for_timeout(200)
     op.click(".skuh:has-text('C3')"); op.wait_for_selector("#skuv")
     op.locator("#skuv .batch").first.locator(".val").last.click(); [op.click(f"#sheet .pad button:text-is('{k}')") for k in ["C", "5", "8"]]; op.click(SB("OK")); op.click("#skuv [aria-label='Back to list']"); 

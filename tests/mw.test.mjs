@@ -1,4 +1,4 @@
-// My Warehouse tests: username + PIN login, HQ accounts, LSH. Run: node mw.test.mjs
+// MY Warehouse tests: username + PIN login, HQ accounts, LSH. Run: node mw.test.mjs
 import { setup, rpc, db } from "./server.mjs";
 import assert from "node:assert/strict";
 

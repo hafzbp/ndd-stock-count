@@ -187,8 +187,9 @@ export function renderLogin(app) {
     }
     wrap.append(el("p", { class: "small muted", style: "margin:2px 0 14px", text: t("pickOne") }),
       tile(WH_ICON.box, t("teamTitle"), t("teamSub"), function () { L.mode = "team"; L.err = ""; hooks.render(); }, "main"),
-      tile(WH_ICON.home, "HQ", t("hqSub"), function () { L.mode = "hq"; L.err = ""; L.u = ""; hooks.render(); }),
-      tile(WH_ICON.count, t("plantTitle"), t("plantSub"), function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); }, "muted"));
+      tile(WH_ICON.home, "HQ", t("hqSub"), function () { L.mode = "hq"; L.err = ""; L.u = ""; hooks.render(); }));
+    /* the plant code only while a warehouse still logs in that way */
+    if (!(S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length)) wrap.append(tile(WH_ICON.count, t("plantTitle"), t("plantSub"), function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); }, "muted"));
     if (u) wrap.append(el("p", { class: "center", style: "margin:12px 0 0" }, el("button", { class: "link", text: t("back") + ": " + u.name, onclick: function () { L.mode = ""; L.err = ""; hooks.render(); } })));
   }
   wrap.append(el("p", { class: "center small muted", style: "margin-top:22px", text: "Version " + APP_VERSION }));

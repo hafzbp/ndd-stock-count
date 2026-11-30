@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#B5121B">
-<title>My Warehouse · Live</title>
+<title>MY Warehouse · Live</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
 <style>
@@ -57,7 +57,7 @@ body[data-tab=monthly] #monthly>.sec:first-child,body[data-tab=monthly] .pr-pick
 <body>
 <header>
   <img src="../assets/logo.png" alt="Nabati">
-  <div><h1 id="title">My Warehouse · Live</h1><div class="sub" id="sub">Loading…</div></div>
+  <div><h1 id="title">MY Warehouse · Live</h1><div class="sub" id="sub">Loading…</div></div>
   <div class="sp"></div>
   <span class="pill" id="live">…</span>
   <a href="../" style="margin-left:8px;color:inherit;font-size:13px;white-space:nowrap">← Counting app</a>
@@ -72,7 +72,12 @@ body[data-tab=monthly] #monthly>.sec:first-child,body[data-tab=monthly] .pr-pick
   fetch("../js/config.js?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
     var m = /APP_VERSION = "([^"]+)"/.exec(t), v = m && m[1], old = null; try { old = localStorage.getItem(KEY); } catch (e) { }
     if (!v || v === old) return go();
-    return Promise.all(FILES.map(function (f) { return fetch(f, { cache: "reload" }).catch(function () { }); })).then(function () { try { localStorage.setItem(KEY, v); } catch (e) { } go(); });
+    /* also the page itself, then one reload so a page kept from an older version is replaced too */
+    return Promise.all(FILES.concat([location.pathname]).map(function (f) { return fetch(f, { cache: "reload" }).catch(function () { }); })).then(function () {
+      try { localStorage.setItem(KEY, v); } catch (e) { }
+      var rk = "ndd2-reload-" + v, done = null; try { done = sessionStorage.getItem(rk); sessionStorage.setItem(rk, "1"); } catch (e) { done = "1"; }
+      if (old && !done) location.reload(); else go();
+    });
   }).catch(go);
 })();
 </script>

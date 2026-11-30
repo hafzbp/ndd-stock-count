@@ -9,7 +9,7 @@ at the cut-off, checked every evening against SAP MB52.
 - **Backend:** Supabase project `ndd-stock-count` (Singapore), free plan.
 
 ## Who logs in how
-The first page asks **Who are you?** with three tiles: Warehouse team (username + PIN), HQ (email + password; owner: password only), NDD still on the plant code. A phone that remembers someone opens on their PIN pad.
+The first page asks **Who are you?**: Warehouse team (username + PIN) or HQ (email + password; owner: password only). A third tile, NDD still on the plant code, shows only while some warehouse is still on the plant code (none since 30 Nov 2026). A phone that remembers someone opens on their PIN pad.
 
 | Who | How | Can do |
 |---|---|---|

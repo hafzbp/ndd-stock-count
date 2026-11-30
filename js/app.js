@@ -26,7 +26,7 @@ window.addEventListener("resize", setHH);
 function render() {
   setHH();
   if (whMode()) {
-    $("#sub").textContent = whSub(); $("#title").textContent = "My Warehouse"; document.title = "My Warehouse";
+    $("#sub").textContent = whSub(); $("#title").textContent = "MY Warehouse"; document.title = "MY Warehouse";
     drawHeader(); if (!S.cfg) return;
     var wapp = $("#app"); wapp.innerHTML = ""; $("#foot").classList.add("hidden");
     if (inAppGate(wapp)) return;
