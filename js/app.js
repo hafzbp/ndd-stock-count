@@ -64,6 +64,7 @@ hooks.openSup = supLogin;
 function supMode() { return !isAdmin() && !!S.sup; }
 
 function drawHeader() {
+  $("#lockBtn").style.display = "";
   var tabs = $("#tabs"); tabs.innerHTML = "";
   if (whMode()) {
     var wt = whTabs(); tabs.classList.toggle("hidden", !wt.length);
@@ -94,7 +95,7 @@ function drawHeader() {
 }
 function finishHeader() {
   var tabs = $("#tabs");
-  var lk = $("#lockBtn"), cm = counterMode() && !supMode();
+  var lk = $("#lockBtn"), cm = counterMode() && !supMode(); lk.style.display = "";
   $("#dashBtn").style.display = cm || isAdmin() ? "none" : "";
   if (supMode()) { lk.replaceChildren("Log out"); lk.title = "Log out of the supervisor view"; }
   else if (cm) { lk.replaceChildren("Log out"); lk.title = "Log out of " + cur().branch + " (your counts stay saved)"; }

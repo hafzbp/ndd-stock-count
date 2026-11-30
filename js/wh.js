@@ -116,6 +116,9 @@ function langBtn() {
 }
 export function renderLogin(app) {
   var w = S.wh, L = w.login || (w.login = {}), u = w.user;
+  /* on the login page the HQ way in is the HQ tile, and no stock take name shows before anyone is logged in */
+  var lb = document.getElementById("lockBtn"), sb = document.getElementById("sub");
+  if (lb && !(S.admin && S.admin.token)) lb.style.display = "none"; if (sb) sb.textContent = "";
   var wrap = el("div", { class: "cstart wh-login" });
   /* title + language (the app bar above already shows My Warehouse) */
   var title = u && !L.mode ? t("login") : L.mode === "team" || L.mode === "hq" ? "" : t("whoAreYou");
