@@ -3,9 +3,13 @@ import { S } from "./state.js";
 
 var W = {
   en: {
+    pickOne: "Pick one to log in.", teamTitle: "Warehouse team", teamSub: "OM, Admin, Supervisor, LO · username and PIN", hqSub: "Email and password",
+    plantTitle: "NDD still on the plant code", plantSub: "Count or supervisor login · temporary", teamFormSub: "Your username looks like admin.1503. Your PIN is 6 digits.",
+    hqFormSub: "Your HQ email and password. Owner: password only.", usernameOnly: "Username", usernameEg: "e.g. admin.1503", email: "Email",
+    forgotPw: "Forgot your password? Ask the HQ owner.", wrongHq: "Enter your password.", emailIsHq: "That is an email: go back and pick HQ.",
     login: "Log in", loginSub: "Warehouse: your username and PIN. HQ: your email and password.", username: "Username or email", pinOrPw: "PIN (6 digits)", password: "Password",
     hi: "Hi, {name}", enterPin: "Enter your PIN", otherUser: "Not {name}? Use another username", wrongLogin: "Wrong username or PIN. Check both and try again.",
-    plantStill: "{b} still counts with the plant code. Use the plant code below.", usePlant: "NDD still on the plant code? Count with the plant code",
+    plantStill: "{b} still counts with the plant code. Go back and pick \"NDD still on the plant code\".", usePlant: "NDD still on the plant code? Count with the plant code",
     useLogin: "Have a username? Log in", noUser: "No username yet? Ask your Ops Manager or HQ.",
     appName: "My Warehouse", whoAreYou: "Who are you?", tapName: "Tap your name", pinFor: "PIN for {name}", forgotPin: "Forgot your PIN? Ask your Ops Manager.",
     wrongPin: "Wrong PIN. {n} tries left.", locked: "Locked until {t}. Your Ops Manager can unlock it.", setPin: "Choose your own PIN", setPinSub: "{n} digits that only you know. Not 1234, not all the same.",
@@ -42,9 +46,13 @@ var W = {
     offline: "No signal. Try again when you have signal.", language: "Bahasa Melayu", cannotUndo: "Can't undo", stockReset: "Stock reset by HQ", unsaved: "Not saved yet", discard: "Discard", continueEntry: "Continue"
   },
   ms: {
+    pickOne: "Pilih satu untuk log masuk.", teamTitle: "Pasukan gudang", teamSub: "OM, Admin, Penyelia, LO · nama pengguna dan PIN", hqSub: "Emel dan kata laluan",
+    plantTitle: "NDD masih guna kod plant", plantSub: "Kiraan atau log masuk penyelia · sementara", teamFormSub: "Nama pengguna anda seperti admin.1503. PIN anda 6 digit.",
+    hqFormSub: "Emel dan kata laluan HQ anda. Pemilik: kata laluan sahaja.", usernameOnly: "Nama pengguna", usernameEg: "cth. admin.1503", email: "Emel",
+    forgotPw: "Lupa kata laluan? Tanya pemilik HQ.", wrongHq: "Masukkan kata laluan anda.", emailIsHq: "Itu emel: kembali dan pilih HQ.",
     login: "Log masuk", loginSub: "Gudang: nama pengguna dan PIN anda. HQ: emel dan kata laluan.", username: "Nama pengguna atau emel", pinOrPw: "PIN (6 digit)", password: "Kata laluan",
     hi: "Hai, {name}", enterPin: "Masukkan PIN anda", otherUser: "Bukan {name}? Guna nama pengguna lain", wrongLogin: "Nama pengguna atau PIN salah. Semak kedua-duanya dan cuba lagi.",
-    plantStill: "{b} masih mengira dengan kod plant. Guna kod plant di bawah.", usePlant: "NDD masih guna kod plant? Kira dengan kod plant",
+    plantStill: "{b} masih mengira dengan kod plant. Kembali dan pilih \"NDD masih guna kod plant\".", usePlant: "NDD masih guna kod plant? Kira dengan kod plant",
     useLogin: "Ada nama pengguna? Log masuk", noUser: "Belum ada nama pengguna? Tanya Ops Manager atau HQ.",
     appName: "My Warehouse", whoAreYou: "Siapa anda?", tapName: "Tekan nama anda", pinFor: "PIN untuk {name}", forgotPin: "Lupa PIN? Tanya Ops Manager anda.",
     wrongPin: "PIN salah. Tinggal {n} cubaan.", locked: "Dikunci sehingga {t}. Ops Manager boleh buka kunci.", setPin: "Pilih PIN anda sendiri", setPinSub: "{n} digit yang hanya anda tahu. Bukan 1234, bukan semua sama.",

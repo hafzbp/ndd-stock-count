@@ -17,8 +17,8 @@ def tab(pg, name):
 
 def sc(pg):
     # 2.19: the first page is the login; NDDs on the plant code are one tap away
-    pg.wait_for_selector(":text('Start counting'), :text('Count with the plant code')")
-    if pg.is_visible("text=Count with the plant code"): pg.click("text=Count with the plant code")
+    pg.wait_for_selector(":text('Start counting'), .wl-tile")
+    if pg.locator(".wl-tile").count(): pg.click(".wl-tile:has-text('NDD still on the plant code')")
     pg.wait_for_selector("text=Start counting")
 def check(name, cond, extra=""):
     global ok, bad

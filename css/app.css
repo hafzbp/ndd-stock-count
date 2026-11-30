@@ -495,3 +495,20 @@ button.wh-line{cursor:pointer}
 .phstrip figure{margin:0;flex:0 0 auto;width:96px;text-align:center}
 .phstrip img{width:96px;height:80px;object-fit:contain;background:var(--chip);border-radius:10px;display:block}
 .phstrip figcaption{font-size:11.5px;color:var(--mute);margin-top:3px}
+
+/* login, option B (v2.21): who are you -> the form for that way in */
+.wl-head{display:flex;align-items:center;gap:12px;margin:8px 0 6px;min-height:40px}
+.wl-logo{width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.wl-name{display:flex;flex-direction:column;flex:1;min-width:0}.wl-name b{font-size:18px}.wl-name span{font-size:13px;color:var(--mute)}
+.wl-lang{display:flex;background:var(--chip);border-radius:10px;padding:3px}
+.wl-lang button{border:0;background:transparent;min-width:42px;min-height:34px;border-radius:8px;font-weight:700;color:var(--mute);cursor:pointer}
+.wl-lang button.on{background:var(--card,#fff);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.wl-tile{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:10px;cursor:pointer;color:inherit;min-height:76px}
+.wl-tile:active{transform:scale(.99)}
+.wl-ic{width:44px;height:44px;border-radius:12px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink)}
+.wl-tile.main .wl-ic{background:var(--accent);color:#fff}
+.wl-tx{display:flex;flex-direction:column;flex:1;min-width:0}.wl-tx b{font-size:16px}.wl-tx small{color:var(--mute);font-size:13px;margin-top:2px}
+.wl-go{font-size:26px;color:var(--mute);line-height:1}
+.wl-tile.muted{background:transparent;border-style:dashed}
+.wl-back{padding:0;font-weight:600}
+.wl-lab{display:block;font-size:13px;font-weight:600;margin:0 0 4px}

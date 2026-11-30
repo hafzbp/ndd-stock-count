@@ -20,7 +20,7 @@ export function supLogin() {
         var r = await rpc("sup_login", { p_code: pc.value.trim(), p_pin: pin.value.trim() });
         if (r.people) {
           err.textContent = r.branch + " now logs in with a username and PIN on the first page. ";
-          err.append(el("a", { href: "#", text: "Go to log in", onclick: function (ev) { ev.preventDefault(); closeModal(); S.plantPad = false; store("mw-plant", null); S.start = { step: "code" }; hooks.render(); window.scrollTo(0, 0); } }));
+          err.append(el("a", { href: "#", text: "Go to log in", onclick: function (ev) { ev.preventDefault(); closeModal(); S.plantPad = false; if (S.wh) S.wh.login = {}; store("mw-plant", null); S.start = { step: "code" }; hooks.render(); window.scrollTo(0, 0); } }));
           return;
         }
         if (!r.ok) { err.textContent = "Wrong plant code or PIN."; return; }

@@ -117,11 +117,21 @@ function langBtn() {
 export function renderLogin(app) {
   var w = S.wh, L = w.login || (w.login = {}), u = w.user;
   var wrap = el("div", { class: "cstart wh-login" });
-  wrap.append(el("div", { class: "row", style: "justify-content:space-between;align-items:center;gap:8px" }, el("h2", { style: "margin:0", text: t("login") }), langBtn()));
-  var card = el("div", { class: "card" });
+  /* title + language (the app bar above already shows My Warehouse) */
+  var title = u && !L.mode ? t("login") : L.mode === "team" || L.mode === "hq" ? "" : t("whoAreYou");
+  var form = L.mode === "team" || L.mode === "hq";
+  wrap.append(el("div", { class: "wl-head" },
+    form ? el("div", { style: "flex:1" }, el("button", { class: "link wl-back", text: "‹ " + t("back"), onclick: function () { L.mode = ""; L.err = ""; L.pw = ""; L.pin = ""; hooks.render(); } }))
+      : el("h2", { style: "margin:0;flex:1", text: title }),
+    el("div", { class: "wl-lang", role: "group", "aria-label": "Language" }, ["en", "ms"].map(function (lg) {
+      return el("button", { type: "button", class: (w.lang || "en") === lg ? "on" : "", "aria-pressed": String((w.lang || "en") === lg), text: lg === "en" ? "EN" : "BM",
+        onclick: function () { w.lang = lg; w.langPicked = true; store("mw-lang", lg); hooks.render(); } });
+    }))));
   var err = el("div", { class: "wh-pinerr", role: "alert", text: L.err || "" });
-  if (u && !L.other) {
+
+  if (u && !L.mode) {
     /* this phone remembers the last person: only the PIN */
+    var card = el("div", { class: "card" });
     card.append(el("div", { class: "wh-pinbox", style: "padding:4px 0" },
       el("span", { class: "wh-av big", text: initials(u.name) }), el("h2", { style: "margin:6px 0 2px", text: t("hi", { name: u.name }) }),
       el("div", { class: "small muted", text: u.username + " · " + t("enterPin") })));
@@ -139,39 +149,56 @@ export function renderLogin(app) {
       } }));
     });
     card.append(dots, err, pad, el("p", { class: "center", style: "margin:14px 0 0" },
-      el("button", { class: "link strong", text: t("otherUser", { name: u.name.split(" ")[0] }), onclick: function () { L.other = true; L.pin = ""; L.err = ""; L.u = ""; hooks.render(); } })),
+      el("button", { class: "link strong", text: t("otherUser", { name: u.name.split(" ")[0] }), onclick: function () { L.mode = "choose"; L.pin = ""; L.err = ""; L.u = ""; hooks.render(); } })),
       el("p", { class: "small muted center", style: "margin:8px 0 0", text: t("forgotPin") }));
-  } else {
-    card.append(el("p", { class: "small muted", style: "margin-top:0", text: t("loginSub") }));
-    var ui = el("input", { value: L.u || "", placeholder: t("username"), autocomplete: "username", autocapitalize: "none", autocorrect: "off", spellcheck: "false", "aria-label": t("username") });
-    var hq = (L.u || "").indexOf("@") >= 0;
-    var pw = el("input", { type: "password", value: L.pw || "", placeholder: hq ? t("password") : t("pinOrPw"), autocomplete: "current-password", inputmode: hq ? "text" : "numeric", "aria-label": t("password") });
-    ui.addEventListener("input", function () {
-      L.u = ui.value; var h = ui.value.indexOf("@") >= 0;
-      pw.setAttribute("inputmode", h ? "text" : "numeric"); pw.placeholder = h ? t("password") : t("pinOrPw");
-    });
+    wrap.append(card);
+  } else if (L.mode === "team" || L.mode === "hq") {
+    /* step 2: the form for the way in that was picked */
+    var hq = L.mode === "hq", f = el("div", { class: "card" });
+    var ui = el("input", { value: L.u || "", placeholder: hq ? t("email") : t("usernameEg"), type: hq ? "email" : "text", autocomplete: hq ? "email" : "username", autocapitalize: "none", autocorrect: "off", spellcheck: "false", "aria-label": hq ? t("email") : t("usernameOnly") });
+    var pw = el("input", { type: "password", value: L.pw || "", placeholder: hq ? t("password") : t("pinOrPw"), autocomplete: "current-password", inputmode: hq ? "text" : "numeric", maxlength: hq ? null : String(PIN_N), "aria-label": hq ? t("password") : t("pinOrPw") });
+    ui.addEventListener("input", function () { L.u = ui.value; });
     pw.addEventListener("input", function () { L.pw = pw.value; });
-    function go() { L.u = ui.value.trim(); L.pw = pw.value; if (!L.u || !L.pw) { L.err = t("wrongLogin"); hooks.render(); return; } doLogin(L.u, L.pw); }
+    function go() {
+      L.u = ui.value.trim(); L.pw = pw.value;
+      if (hq) { if (!L.pw) { L.err = t("wrongHq"); hooks.render(); return; } doLogin(L.u, L.pw, true); return; }
+      if (!L.u || !L.pw) { L.err = t("wrongLogin"); hooks.render(); return; }
+      if (L.u.indexOf("@") >= 0) { L.err = t("emailIsHq"); hooks.render(); return; }
+      doLogin(L.u, L.pw);
+    }
     [ui, pw].forEach(function (x) { x.addEventListener("keydown", function (e) { if (e.key === "Enter") { if (x === ui) pw.focus(); else go(); } }); });
-    card.append(ui, el("div", { style: "height:8px" }), pw, err,
-      el("button", { class: "btn primary block big1", style: "margin-top:10px", text: L.busy ? "…" : t("login"), disabled: L.busy, onclick: go }),
-      el("p", { class: "small muted center", style: "margin:10px 0 0", text: t("noUser") }));
-    if (u) card.append(el("p", { class: "center", style: "margin:8px 0 0" }, el("button", { class: "link", text: t("back"), onclick: function () { L.other = false; L.err = ""; hooks.render(); } })));
-    setTimeout(function () { if (document.activeElement === document.body) (L.u ? pw : ui).focus(); }, 60);
+    f.append(el("h2", { style: "margin:0 0 2px", text: hq ? "HQ" : t("teamTitle") }),
+      el("p", { class: "small muted", style: "margin:0 0 12px", text: hq ? t("hqFormSub") : t("teamFormSub") }),
+      el("label", { class: "wl-lab", text: hq ? t("email") : t("usernameOnly") }), ui, el("div", { style: "height:10px" }),
+      el("label", { class: "wl-lab", text: hq ? t("password") : t("pinOrPw") }), pw, err,
+      el("button", { class: "btn primary block big1", style: "margin-top:12px", text: L.busy ? "…" : t("login"), disabled: L.busy, onclick: go }),
+      el("p", { class: "small muted center", style: "margin:10px 0 0", text: hq ? t("forgotPw") : t("noUser") + " " + t("forgotPin") }));
+    wrap.append(f);
+    setTimeout(function () { if (document.activeElement === document.body || !document.activeElement) (L.u || hq && localStorage.getItem("mw-hq-email") ? pw : ui).focus(); }, 60);
+    if (hq && !L.u) { try { var em = localStorage.getItem("mw-hq-email"); if (em) { L.u = em; ui.value = em; } } catch (e) { } }
+  } else {
+    /* step 1: who are you? one tap picks the way in, so nobody guesses which box takes what */
+    function tile(ic, title, sub, fn, cls) {
+      return el("button", { type: "button", class: "wl-tile" + (cls ? " " + cls : ""), onclick: fn },
+        el("span", { class: "wl-ic" }, svg(ic, 22)), el("span", { class: "wl-tx" }, el("b", { text: title }), el("small", { text: sub })), el("span", { class: "wl-go", "aria-hidden": "true", text: "›" }));
+    }
+    wrap.append(el("p", { class: "small muted", style: "margin:2px 0 14px", text: t("pickOne") }),
+      tile(WH_ICON.box, t("teamTitle"), t("teamSub"), function () { L.mode = "team"; L.err = ""; hooks.render(); }, "main"),
+      tile(WH_ICON.home, "HQ", t("hqSub"), function () { L.mode = "hq"; L.err = ""; L.u = ""; hooks.render(); }),
+      tile(WH_ICON.count, t("plantTitle"), t("plantSub"), function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); }, "muted"));
+    if (u) wrap.append(el("p", { class: "center", style: "margin:12px 0 0" }, el("button", { class: "link", text: t("back") + ": " + u.name, onclick: function () { L.mode = ""; L.err = ""; hooks.render(); } })));
   }
-  wrap.append(card,
-    el("p", { class: "center", style: "margin-top:16px" }, el("button", { class: "link strong", text: t("usePlant"), onclick: function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); } })),
-    el("p", { class: "center small muted", style: "margin-top:18px", text: "Version " + APP_VERSION }));
+  wrap.append(el("p", { class: "center small muted", style: "margin-top:22px", text: "Version " + APP_VERSION }));
   app.append(wrap);
 }
 hooks.renderLogin = renderLogin;
 
-async function doLogin(user, pass) {
+async function doLogin(user, pass, hq) {
   var w = S.wh, L = w.login;
   if (L.busy) return;
   L.busy = true; L.err = ""; hooks.render();
   try {
-    if (user.indexOf("@") >= 0) {
+    if (hq || user.indexOf("@") >= 0) {
       var h = await hooks.hqSignIn(user, pass);
       L.busy = false; L.pin = "";
       if (!h.ok) { L.err = h.err; L.pw = ""; hooks.render(); return; }
@@ -258,7 +285,8 @@ async function joinTake() {
 
 /* ---------- count: the signed-in person counts; no plant code, no name picking ---------- */
 export function prepCount() {
-  var w = S.wh, m = cur();
+  var w = S.wh, m = cur(), bt = (S.br[w.branch] || {}).take;
+  if (bt) S.take = bt;
   if (m && m.branch === w.branch) return;
   S.mine.active = null; S.step = "";
   S.start = { step: "confirm", branch: w.branch, role: "ops", names: [w.person.name] };

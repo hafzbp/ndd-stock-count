@@ -45,7 +45,7 @@ export function plantPad(title, sub, wantBranch, onOk, inline) {
     if (!v || go.disabled) return; go.disabled = true; go.textContent = "Checking…";
     try {
       var r = await rpc("plant_login", { p_code: v });
-      if (!r.ok && r.people) { var l0 = store("ndd2-last"); if (l0 && l0.code === v) store("ndd2-last", null); store("mw-plant", null); v = ""; draw(); err.textContent = r.branch + " now logs in with a username and PIN."; err.append(el("br"), el("button", { class: "link strong", text: "Go to log in", onclick: function () { closeModal(); S.plantPad = false; S.start = { step: "code" }; hooks.render(); window.scrollTo(0, 0); } })); return; }
+      if (!r.ok && r.people) { var l0 = store("ndd2-last"); if (l0 && l0.code === v) store("ndd2-last", null); store("mw-plant", null); v = ""; draw(); err.textContent = r.branch + " now logs in with a username and PIN."; err.append(el("br"), el("button", { class: "link strong", text: "Go to log in", onclick: function () { closeModal(); S.plantPad = false; if (S.wh) S.wh.login = {}; S.start = { step: "code" }; hooks.render(); window.scrollTo(0, 0); } })); return; }
       if (!r.ok) { v = ""; draw(); err.textContent = "No warehouse with that plant code"; return; }
       if (wantBranch && r.branch !== wantBranch) { v = ""; draw(); err.textContent = "That code is for " + r.branch + ", not " + wantBranch; return; }
       S.tokens[r.branch] = r.token; saveTokens(); S.saveErr = null; S.lastLogin = { code: v, branch: r.branch }; S.waitBy = S.waitBy || {}; S.waitBy[r.branch] = r.wait || null;
@@ -84,6 +84,8 @@ export async function loadBranch(br) {
   try {
     var r = await rpc("counter_branch", { p_token: tok, p_branch: br });
     S.br[br] = r; S.recount[br] = r.recount || []; S.waitBy = S.waitBy || {}; S.waitBy[br] = r.wait || null;
+    /* a signed-in warehouse person counts today's take of their own warehouse (daily or monthly), not the HQ-wide one */
+    if (r.take && S.wh && S.wh.person && S.wh.branch === br) S.take = r.take;
     store("ndd2-br", S.br);
   } catch (e) {
     if (e.code === "AUTH") { delete S.tokens[br]; saveTokens(); }
@@ -546,7 +548,7 @@ function renderStart(app) {
     if (S.plantPad == null) S.plantPad = !!store("mw-plant") || !!store("ndd2-last") || keys.length > 0;
     if (!S.plantPad && hooks.renderLogin) { hooks.renderLogin(app); return; }
     var wrap = el("div", { class: "cstart" });
-    wrap.append(el("p", { class: "center", style: "margin:0 0 12px" }, el("button", { class: "link strong", text: "Have a username? Log in", onclick: function () { S.plantPad = false; store("mw-plant", null); hooks.render(); window.scrollTo(0, 0); } })));
+    wrap.append(el("p", { class: "center", style: "margin:0 0 12px" }, el("button", { class: "link strong", text: "Have a username? Log in", onclick: function () { S.plantPad = false; if (S.wh) S.wh.login = {}; store("mw-plant", null); hooks.render(); window.scrollTo(0, 0); } })));
     var last = store("ndd2-last"), pp = plantPad("Start counting", "Enter your warehouse plant code, for example 1508.", null, function (br) {
       S.start = { step: "confirm", branch: br }; hooks.render(); window.scrollTo(0, 0);
     }, true);
