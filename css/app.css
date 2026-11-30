@@ -485,3 +485,13 @@ button.wh-line{cursor:pointer}
 .subtabs button.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
 .tbl td,.tbl th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .tbl td.num{text-align:right;white-space:nowrap}
+
+/* product photos (v2.20) */
+.sthumb{width:44px;height:44px;border-radius:8px;object-fit:contain;background:var(--chip);flex:none}
+.sthumb.code{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--mute)}
+.pick{display:flex;gap:12px;align-items:center}
+.pick .ptx{display:block;min-width:0}
+.phstrip{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+.phstrip figure{margin:0;flex:0 0 auto;width:96px;text-align:center}
+.phstrip img{width:96px;height:80px;object-fit:contain;background:var(--chip);border-radius:10px;display:block}
+.phstrip figcaption{font-size:11.5px;color:var(--mute);margin-top:3px}

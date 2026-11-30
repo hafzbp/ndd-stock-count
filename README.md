@@ -58,7 +58,8 @@ js/app.js      start-up, header, HQ menu, logins
 js/wh.js       first-page login, first PIN, Today, sign-out   js/lsh.js  LSH screens
 js/whadmin.js  HQ: Stock (LSH vs SAP, staging, opening), People, HQ accounts
 js/i18n.js     English / Bahasa Melayu words for warehouse people
-assets/sku/    product photos (carton, box, pack) by SKU code
+assets/sku/    product photos (carton, box, pack) by SKU code - 100 SKUs, listed in js/skuphotos.js
+               (generated from the product master; shown in the count list, SKU page, scan picker and LSH)
 dashboard/     public dashboard
 sql/NNN_*.sql  database, numbered migrations (apply in order)
 supabase/functions/photos   edge function for photos (private storage)
@@ -75,6 +76,11 @@ rather than keeping outsiders out. HQ passwords are bcrypt hashes.
 - **A new setting:** add the key to `admin_settings` (or prefix it `x_` — those are accepted without a migration), read it from `S.adm.settings` in the UI.
 - **Database change:** add `sql/00N_name.sql`, apply it in Supabase (SQL editor or MCP), commit the file.
 - **New screen logic:** put calculations in `js/pure.js` with a test, UI in its own module.
+
+## Product master (v2.20)
+- `sql/027_product_master_load.sql` loaded barcodes and pcs factors from `Nabati_MY_Product_Master_30Nov2026.xlsx` (spec Nov 2026 + 11 catalogs + MB52 + this app). It only adds: existing barcodes keep their SKU and level.
+- One barcode printed on several SKUs (old and new versions) is stored with all of them; a scan asks which one, photos and the SKU with system stock first. Barcodes whose level differs between SKUs, and those failing the EAN-13 check digit, were left out.
+- Pcs per carton / box filled for 74 SKUs that had none (spec packing + SAP description). Still none: 331001, 340400.
 
 ## Tests
 ```

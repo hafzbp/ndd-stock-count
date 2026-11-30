@@ -8,10 +8,9 @@ import { svg, ICON } from "./count.js";
 import { openScanner } from "./scan.js";
 import { t } from "./i18n.js";
 import { has, backRow, WH_ICON } from "./wh.js";
+import { photo, thumb } from "./skuphotos.js";
+export { photo };
 
-var PHOTOS = { "340019": ["ctn", "box", "pcs"], "340020": ["ctn", "box", "pcs"], "342208": ["ctn", "pcs"], "331117": ["ctn", "pcs"], "340905": ["pcs"] };
-export function photo(code, u) { var p = PHOTOS[code]; if (!p) return null; if (u && p.indexOf(u) < 0) return null; return "assets/sku/" + code + "-" + (u || p[p.length - 1]) + ".webp"; }
-function thumb(code, cls) { var u = photo(code); return u ? el("img", { class: cls || "wh-th", src: u, alt: "", loading: "lazy" }) : el("span", { class: (cls || "wh-th") + " code", text: code }); }
 function sku(code) { return (S.skuIndex && S.skuIndex[code]) || (S.skus || []).find(function (s) { return s.code === code; }) || { code: code, desc: "" }; }
 export function ctnOf(code, pcs) { var s = sku(code); return s.per ? pcs / s.per : null; }
 export function fmtCtn(code, pcs) {

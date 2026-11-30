@@ -6,6 +6,7 @@ import { S, cur, touch, hooks } from "./state.js";
 import { el, fmt, bLabel, toast } from "./ui.js";
 import { lk, toPcs } from "./pure.js";
 import { setLine, skuBatches, pickBatch, refreshProgress } from "./count.js";
+import { thumb } from "./skuphotos.js";
 
 var stream = null, running = false, paused = true, busy = false, frameNo = 0, SCALES = [1, 0.7, 0.5];
 var ready = null, audio = null, lastCode = "", quietUntil = 0, ov = null, canvas = null, ctx = null, video = null;
@@ -217,8 +218,8 @@ function openCount(s, barcode, uom) {
     });
     sh.append(
       el("div", { class: barcode ? "found" : "found" }, barcode ? "✓ Barcode read" : "Selected", el("span", { class: "muted", text: barcode ? " · " + barcode + (uom === "CTN" ? " (carton)" : uom === "BOX" ? " (box)" : "") : "" })),
-      el("div", { class: "skuname", text: s.desc || s.code }),
-      el("div", { class: "muted", text: s.code }),
+      el("div", { class: "row", style: "gap:12px;flex-wrap:nowrap;align-items:center" }, thumb(s.code, "wh-th big"),
+        el("div", { style: "min-width:0" }, el("div", { class: "skuname", text: s.desc || s.code }), el("div", { class: "muted", text: s.code }))),
       prevBox,
       el("div", { style: "font-weight:600;margin-top:12px", text: "Batch month" }), chips, steps,
       el("div", { class: "stotal" }, "Total", totalEl),
@@ -242,6 +243,8 @@ function openPicker(barcode, only, uom) {
     var q = el("input", { type: "search", placeholder: "Search SKU code or name", "aria-label": "Search SKU" }), list = el("div");
     var all = only || Object.keys(S.skuIndex || {}).map(function (k) { return S.skuIndex[k]; });
     if (!all.length) all = S.skus || [];
+    var inSys = {}; (S.expected || []).forEach(function (x) { inSys[x.code] = 1; });
+    if (only) all = all.slice().sort(function (a, b) { return (inSys[a.code] ? 0 : 1) - (inSys[b.code] ? 0 : 1); });
     function draw() {
       list.innerHTML = ""; var w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       all.filter(function (s) { var t = (s.code + " " + (s.desc || "")).toLowerCase(); return w.every(function (x) { return t.indexOf(x) >= 0; }); }).slice(0, 60)
@@ -250,7 +253,7 @@ function openPicker(barcode, only, uom) {
             var m = cur();
             if (barcode && m && !only) { m.unknownBarcodes = m.unknownBarcodes || {}; m.unknownBarcodes[barcode] = s.code; touch(); }
             closeSheet(false); setTimeout(function () { openCount(s, barcode, only ? uom : null); }, 280);
-          } }, s.desc || s.code, el("small", { text: s.code })));
+          } }, thumb(s.code, "wh-th"), el("span", { class: "ptx" }, s.desc || s.code, el("small", { text: s.code + (only && !inSys[s.code] ? " · not in system stock here" : "") }))));
         });
     }
     q.addEventListener("input", draw);

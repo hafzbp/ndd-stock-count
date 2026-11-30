@@ -6,6 +6,7 @@ import { toPcs, hasQty, lk, monthOf, sessRole } from "./pure.js";
 import { openScanner, openScanSheet } from "./scan.js";
 import { photoBlock } from "./photos.js";
 import { APP_VERSION } from "./config.js";
+import { thumb, photoStrip } from "./skuphotos.js";
 
 export var REMARKS = ["Damaged", "Expired", "Near expiry", "Wrong location"];
 function singleMode() { return !!(S.take && S.take.mode === "single"); }
@@ -241,7 +242,8 @@ export function openSku(s) {
     var bodyEl = el("div", { class: "svbody" },
       el("div", { class: "row", style: "gap:6px" }, el("span", { class: "small muted num", text: s.code }), rcSku(s.code) ? el("span", { class: "pill bad", text: "⚠ Recount" }) : null),
       el("h1", { class: "svname", text: s.desc || s.code }),
-      el("div", { class: "small muted", text: conv.join(" · ") || "No carton factor yet - count in pieces" }));
+      el("div", { class: "small muted", text: conv.join(" · ") || "No carton factor yet - count in pieces" }),
+      photoStrip(s.code));
     var bl = skuBatches(s); if (!bl.length && !locked) bl = [""];
     bl.forEach(function (b) { bodyEl.append(batchRow(s, b, locked, draw)); });
     if (!locked) bodyEl.append(el("button", { class: "btn block", text: "+ Add batch date", onclick: function () {
@@ -407,6 +409,7 @@ function skuCard(s, locked) {
   return el("div", { class: "sku" + (sum ? " done" : "") },
     el("button", { class: "skuh", onclick: function () { openSku(s); } },
       el("span", { class: "sbadge" + (rc ? " rc" : sum ? " ok" : "") }, rc ? "R" : sum ? svg(ICON.check, 15) : ""),
+      thumb(s.code, "sthumb"),
       el("span", { class: "sinfo" }, el("span", { class: "desc", text: s.desc || s.code }), el("span", { class: "code", text: s.code + (rc ? " · recount" : "") + (sum && sum.n > 1 ? " · " + sum.n + " batches" : "") })),
       el("span", { class: "tot" + (sum ? " ok" : " todo") }, sum ? sum.txt : "To count")));
 }
