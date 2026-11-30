@@ -9,7 +9,7 @@ at the cut-off, checked every evening against SAP MB52.
 - **Backend:** Supabase project `ndd-stock-count` (Singapore), free plan.
 
 ## Who logs in how
-The first page asks **Who are you?**: Warehouse team (username + PIN) or HQ (email + password; owner: password only). A third tile, NDD still on the plant code, shows only while some warehouse is still on the plant code (none since 30 Nov 2026). A phone that remembers someone opens on their PIN pad.
+The first page asks **What are you working on?**: Daily count, Stock movements, Monthly stock take, Ops Manager (the job due today is the big card, with its deadline, for the NDD this device last logged in to). Pick a job, log in with your username + PIN (only the PIN if the device remembers you), and you land in that job. An account without that job's role is told so, with buttons to its own jobs. HQ: "Log in with email" link. The plant code link shows only while some warehouse still uses it (none since 30 Nov 2026). A phone that remembers someone opens on their PIN pad.
 
 | Who | How | Can do |
 |---|---|---|

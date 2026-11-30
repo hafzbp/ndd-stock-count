@@ -98,6 +98,7 @@ export function renderWH(app) {
   var w = S.wh;
   if (w.joined) { renderCount(app); return; }
   if (!w.person) { if (w.pin) renderPin(app); return; }
+  if (w.denied) { renderDenied(app); return; }
   if (w.tab === "stock" && has(["lo", "om"])) { renderStock(app); return; }
   if (w.tab === "count" && has(["admin", "sup", "om"])) {
     if (w.view === "sup" && S.sup) { app.append(backRow(function () { w.view = ""; hooks.render(); })); renderSup(app); return; }
@@ -114,85 +115,149 @@ function langBtn() {
   var w = S.wh;
   return el("button", { class: "btn", style: "min-height:36px;padding:4px 12px", text: t("language"), onclick: function () { w.lang = w.lang === "ms" ? "en" : "ms"; w.langPicked = true; store("mw-lang", w.lang); hooks.render(); } });
 }
+/* ---------- the first page: what are you working on? then log in for that job ---------- */
+export var JOBS = {
+  dcc: { roles: ["admin", "sup", "om"], name: "jDcc", who: "jDccWho", ic: "count", tone: "ok", eg: "admin" },
+  lsh: { roles: ["lo", "om"], name: "jLsh", who: "jLshWho", ic: "box", tone: "info", eg: "lo" },
+  take: { roles: ["admin", "sup", "om"], name: "jTake", who: "jTakeWho", ic: "clip", tone: "mon", eg: "spv" },
+  om: { roles: ["om"], name: "jOm", who: "jOmWho", ic: "shield", tone: "ink", eg: "om" }
+};
+var JOB_IC = { clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/>', shield: '<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>' };
+function jobIc(k) { return JOB_IC[JOBS[k].ic] || WH_ICON[JOBS[k].ic]; }
+function klNow() { return new Date(Date.now() + 8 * 3600000); }
+function loadJobs() {
+  var w = S.wh, br = store("mw-branch");
+  if (!br || (w.jobs && w.jobs.br === br && Date.now() - w.jobs.at < 60000) || w.jobsLoading) return;
+  w.jobsLoading = true;
+  rpc("public_jobs", { p_branch: br }).then(function (r) { w.jobs = { br: br, at: Date.now(), d: r }; }, function () { w.jobs = { br: br, at: Date.now(), d: null }; })
+    .finally(function () { w.jobsLoading = false; hooks.render(); });
+}
+/* status line of each job for the warehouse this device last logged in to */
+function jobState(k) {
+  var j = S.wh.jobs && S.wh.jobs.d; if (!j) return null;
+  if (k === "dcc") {
+    var d = j.daily || {};
+    if (d.status === "open" && d.submitted) return { txt: t("jDone"), tone: "ok" };
+    if (d.status === "open") return { due: true, txt: t("byTime", { t: d.countTo }), n: d.counted || 0, m: d.skus || 0, to: d.countTo };
+    if (d.status === "none" && !d.wait) return { due: true, txt: t("jReady") };
+    if (d.status === "closed") return { txt: t("jClosed"), tone: "" };
+    if (d.wait === "stopped") return { txt: t("jStopped"), tone: "" };
+    return { txt: t("jWaitMb52"), tone: "" };
+  }
+  if (k === "take") { var m = j.monthly || {}; return m.status === "open" ? { due: true, txt: t("jOpenNow"), tone: "mon" } : { txt: t("jNotOpen"), tone: "" }; }
+  if (k === "lsh") { var l = j.lsh || {}; return !l.enabled ? { txt: t("jLshOff"), tone: "" } : l.closed ? { txt: t("jDayClosed"), tone: "ok" } : { txt: t("closeBy", { t: l.cutoff }), tone: "warn" }; }
+  return null;
+}
+function leftMins(to) { if (!to) return null; var n = klNow(), p = to.split(":"); return Number(p[0]) * 60 + Number(p[1]) - (n.getUTCHours() * 60 + n.getUTCMinutes()); }
+
 export function renderLogin(app) {
   var w = S.wh, L = w.login || (w.login = {}), u = w.user;
-  /* on the login page the HQ way in is the HQ tile, and no stock take name shows before anyone is logged in */
+  /* on the login page the HQ way in is its own link, and no stock take name shows before anyone is logged in */
   var lb = document.getElementById("lockBtn"), sb = document.getElementById("sub");
   if (lb && !(S.admin && S.admin.token)) lb.style.display = "none"; if (sb) sb.textContent = "";
   var wrap = el("div", { class: "cstart wh-login" });
-  /* title + language (the app bar above already shows My Warehouse) */
-  var title = u && !L.mode ? t("login") : L.mode === "team" || L.mode === "hq" ? "" : t("whoAreYou");
-  var form = L.mode === "team" || L.mode === "hq";
-  wrap.append(el("div", { class: "wl-head" },
-    form ? el("div", { style: "flex:1" }, el("button", { class: "link wl-back", text: "‹ " + t("back"), onclick: function () { L.mode = ""; L.err = ""; L.pw = ""; L.pin = ""; hooks.render(); } }))
-      : el("h2", { style: "margin:0;flex:1", text: title }),
-    el("div", { class: "wl-lang", role: "group", "aria-label": "Language" }, ["en", "ms"].map(function (lg) {
-      return el("button", { type: "button", class: (w.lang || "en") === lg ? "on" : "", "aria-pressed": String((w.lang || "en") === lg), text: lg === "en" ? "EN" : "BM",
-        onclick: function () { w.lang = lg; w.langPicked = true; store("mw-lang", lg); hooks.render(); } });
-    }))));
+  var form = !!(L.job || L.mode === "hq");
+  function back() { L.job = ""; L.mode = ""; L.err = ""; L.pw = ""; L.pin = ""; hooks.render(); window.scrollTo(0, 0); }
+  var langs = el("div", { class: "wl-lang", role: "group", "aria-label": "Language" }, ["en", "ms"].map(function (lg) {
+    return el("button", { type: "button", class: (w.lang || "en") === lg ? "on" : "", "aria-pressed": String((w.lang || "en") === lg), text: lg === "en" ? "EN" : "BM",
+      onclick: function () { w.lang = lg; w.langPicked = true; store("mw-lang", lg); hooks.render(); } });
+  }));
   var err = el("div", { class: "wh-pinerr", role: "alert", text: L.err || "" });
 
-  if (u && !L.mode) {
-    /* this phone remembers the last person: only the PIN */
-    var card = el("div", { class: "card" });
-    card.append(el("div", { class: "wh-pinbox", style: "padding:4px 0" },
-      el("span", { class: "wh-av big", text: initials(u.name) }), el("h2", { style: "margin:6px 0 2px", text: t("hi", { name: u.name }) }),
-      el("div", { class: "small muted", text: u.username + " · " + t("enterPin") })));
-    var v = L.pin || "", dots = el("div", { class: "wh-dots", "aria-label": v.length + " of " + PIN_N });
-    for (var i = 0; i < PIN_N; i++) dots.append(el("span", { class: i < v.length ? "on" : "" }));
-    var pad = el("div", { class: "pad wh-pad" });
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].forEach(function (k) {
-      if (!k) { pad.append(el("span")); return; }
-      pad.append(el("button", { text: k, "aria-label": k === "⌫" ? "Delete" : k, disabled: L.busy, onclick: function () {
-        /* one login per PIN: ignore taps while sending, and taps that add no digit */
-        if (L.busy) return;
-        var x = L.pin || "", added = false; if (k === "⌫") x = x.slice(0, -1); else if (x.length < PIN_N) { x += k; added = true; }
-        L.pin = x; L.err = ""; hooks.render();
-        if (added && x.length === PIN_N) doLogin(u.username, x);
-      } }));
-    });
-    card.append(dots, err, pad, el("p", { class: "center", style: "margin:14px 0 0" },
-      el("button", { class: "link strong", text: t("otherUser", { name: u.name.split(" ")[0] }), onclick: function () { L.mode = "choose"; L.pin = ""; L.err = ""; L.u = ""; hooks.render(); } })),
-      el("p", { class: "small muted center", style: "margin:8px 0 0", text: t("forgotPin") }));
-    wrap.append(card);
-  } else if (L.mode === "team" || L.mode === "hq") {
-    /* step 2: the form for the way in that was picked */
-    var hq = L.mode === "hq", f = el("div", { class: "card" });
-    var ui = el("input", { value: L.u || "", placeholder: hq ? t("email") : t("usernameEg"), type: hq ? "email" : "text", autocomplete: hq ? "email" : "username", autocapitalize: "none", autocorrect: "off", spellcheck: "false", "aria-label": hq ? t("email") : t("usernameOnly") });
-    var pw = el("input", { type: "password", value: L.pw || "", placeholder: hq ? t("password") : t("pinOrPw"), autocomplete: "current-password", inputmode: hq ? "text" : "numeric", maxlength: hq ? null : String(PIN_N), "aria-label": hq ? t("password") : t("pinOrPw") });
-    ui.addEventListener("input", function () { L.u = ui.value; });
-    pw.addEventListener("input", function () { L.pw = pw.value; });
-    function go() {
-      L.u = ui.value.trim(); L.pw = pw.value;
-      if (hq) { if (!L.pw) { L.err = t("wrongHq"); hooks.render(); return; } doLogin(L.u, L.pw, true); return; }
-      if (!L.u || !L.pw) { L.err = t("wrongLogin"); hooks.render(); return; }
-      if (L.u.indexOf("@") >= 0) { L.err = t("emailIsHq"); hooks.render(); return; }
-      doLogin(L.u, L.pw);
+  if (!form) {
+    /* step 1: what are you working on? */
+    loadJobs();
+    var h = klNow().getUTCHours(), day = klNow().toLocaleDateString(w.lang === "ms" ? "ms-MY" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    var jb = S.wh.jobs && S.wh.jobs.d;
+    wrap.append(el("div", { class: "wl-head" }, el("span", { class: "wj-greet", text: t(h < 12 ? "gMorning" : h < 18 ? "gAfternoon" : "gEvening") + " · " + day + (jb ? " · " + jb.branch : "") }), langs),
+      el("h1", { class: "wj-title", text: t("workingOn") }));
+    function pick(k) { return function () { L.job = k; L.err = ""; L.pin = ""; L.pw = ""; hooks.render(); window.scrollTo(0, 0); }; }
+    var order = ["dcc", "lsh", "take"], hero = null;
+    var sd = jobState("dcc"), st = jobState("take");
+    if (sd && sd.due) hero = "dcc"; else if (st && st.due) hero = "take";
+    if (hero) {
+      var J = JOBS[hero], s0 = jobState(hero) || {}, mins = leftMins(s0.to);
+      var hb = el("button", { type: "button", class: "wj-hero " + (hero === "take" ? "mon" : "ok"), onclick: pick(hero) },
+        el("span", { class: "wj-hrow" },
+          el("span", { class: "wj-hic" }, svg(jobIc(hero), 26)),
+          el("span", { class: "wj-htx" }, el("small", { text: t("dueToday") }), el("b", { text: t(J.name) })),
+          s0.to ? el("span", { class: "wj-hpill", text: t("byTime", { t: s0.to }) }) : null));
+      if (s0.m) hb.append(el("span", { class: "wj-prog" },
+        el("span", { class: "wj-prow" }, el("span", { text: t("skusCounted", { n: s0.n, m: s0.m }) }), mins != null ? el("span", { class: "dim", text: mins < 0 ? t("late") : t("timeLeft", { h: Math.floor(mins / 60), m: mins % 60 }) }) : null),
+        el("span", { class: "wj-bar" }, el("i", { style: "width:" + Math.max(3, Math.round(100 * s0.n / s0.m)) + "%" }))));
+      else hb.append(el("span", { class: "wj-prow", text: s0.txt }));
+      hb.append(el("span", { class: "wj-hfoot" }, el("span", { text: t(J.who) }), el("b", { text: t("startArrow") })));
+      wrap.append(hb);
     }
-    [ui, pw].forEach(function (x) { x.addEventListener("keydown", function (e) { if (e.key === "Enter") { if (x === ui) pw.focus(); else go(); } }); });
-    f.append(el("h2", { style: "margin:0 0 2px", text: hq ? "HQ" : t("teamTitle") }),
-      el("p", { class: "small muted", style: "margin:0 0 12px", text: hq ? t("hqFormSub") : t("teamFormSub") }),
-      el("label", { class: "wl-lab", text: hq ? t("email") : t("usernameOnly") }), ui, el("div", { style: "height:10px" }),
-      el("label", { class: "wl-lab", text: hq ? t("password") : t("pinOrPw") }), pw, err,
-      el("button", { class: "btn primary block big1", style: "margin-top:12px", text: L.busy ? "…" : t("login"), disabled: L.busy, onclick: go }),
-      el("p", { class: "small muted center", style: "margin:10px 0 0", text: hq ? t("forgotPw") : t("noUser") + " " + t("forgotPin") }));
-    wrap.append(f);
-    setTimeout(function () { if (document.activeElement === document.body || !document.activeElement) (L.u || hq && localStorage.getItem("mw-hq-email") ? pw : ui).focus(); }, 60);
-    if (hq && !L.u) { try { var em = localStorage.getItem("mw-hq-email"); if (em) { L.u = em; ui.value = em; } } catch (e) { } }
+    function tile(k, wide) {
+      var J = JOBS[k], s1 = jobState(k);
+      return el("button", { type: "button", class: "wj-tile" + (wide ? " wide" : ""), onclick: pick(k) },
+        el("span", { class: "wj-ic " + J.tone }, svg(jobIc(k), 23)),
+        el("span", { class: "wj-tx" }, el("b", { text: t(J.name) }), el("small", { text: t(J.who) })),
+        s1 ? el("span", { class: "wj-pill " + (s1.tone || ""), text: s1.txt }) : null,
+        wide ? el("span", { class: "wj-go", "aria-hidden": "true", text: "›" }) : null);
+    }
+    var rest = order.filter(function (k) { return k !== hero; });
+    var grid = el("div", { class: "wj-grid" }); rest.forEach(function (k) { grid.append(tile(k)); });
+    if (!hero) grid.append(tile("om")); wrap.append(grid);
+    if (hero) wrap.append(tile("om", true));
+    wrap.append(el("p", { class: "wj-hq" }, el("span", { text: t("hqTeam") + " " }), el("button", { class: "link strong", text: t("hqLink"), onclick: function () { L.mode = "hq"; L.job = ""; L.err = ""; L.u = ""; hooks.render(); } })));
+    /* only while a warehouse still logs in with the plant code */
+    if (!(S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length)) wrap.append(el("p", { class: "center small", style: "margin:4px 0 0" }, el("button", { class: "link", text: t("usePlant"), onclick: function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); } })));
   } else {
-    /* step 1: who are you? one tap picks the way in, so nobody guesses which box takes what */
-    function tile(ic, title, sub, fn, cls) {
-      return el("button", { type: "button", class: "wl-tile" + (cls ? " " + cls : ""), onclick: fn },
-        el("span", { class: "wl-ic" }, svg(ic, 22)), el("span", { class: "wl-tx" }, el("b", { text: title }), el("small", { text: sub })), el("span", { class: "wl-go", "aria-hidden": "true", text: "›" }));
+    wrap.append(el("div", { class: "wl-head" }, el("div", { style: "flex:1" }, el("button", { class: "link wl-back", text: "‹ " + t("back"), onclick: back })), langs));
+    var hq = L.mode === "hq", J2 = JOBS[L.job];
+    var chip = hq ? null : el("span", { class: "wj-chip " + J2.tone }, svg(jobIc(L.job), 15), t(J2.name));
+    if (!hq && u && !L.other) {
+      /* this phone remembers the last person: only the PIN */
+      var card = el("div", { class: "card" });
+      card.append(el("div", { class: "wh-pinbox", style: "padding:4px 0" }, chip,
+        el("span", { class: "wh-av big", style: "margin-top:10px", text: initials(u.name) }), el("h2", { style: "margin:6px 0 2px", text: t("hi", { name: u.name }) }),
+        el("div", { class: "small muted", text: u.username + " · " + t("enterPin") })));
+      var v = L.pin || "", dots = el("div", { class: "wh-dots", "aria-label": v.length + " of " + PIN_N });
+      for (var i = 0; i < PIN_N; i++) dots.append(el("span", { class: i < v.length ? "on" : "" }));
+      var pad = el("div", { class: "pad wh-pad" });
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].forEach(function (k) {
+        if (!k) { pad.append(el("span")); return; }
+        pad.append(el("button", { text: k, "aria-label": k === "⌫" ? "Delete" : k, disabled: L.busy, onclick: function () {
+          /* one login per PIN: ignore taps while sending, and taps that add no digit */
+          if (L.busy) return;
+          var x = L.pin || "", added = false; if (k === "⌫") x = x.slice(0, -1); else if (x.length < PIN_N) { x += k; added = true; }
+          L.pin = x; L.err = ""; hooks.render();
+          if (added && x.length === PIN_N) doLogin(u.username, x);
+        } }));
+      });
+      card.append(dots, err, pad, el("p", { class: "center", style: "margin:14px 0 0" },
+        el("button", { class: "link strong", text: t("otherUser", { name: u.name.split(" ")[0] }), onclick: function () { L.other = true; L.pin = ""; L.err = ""; L.u = ""; hooks.render(); } })),
+        el("p", { class: "small muted center", style: "margin:8px 0 0", text: t("forgotPin") }));
+      wrap.append(card);
+    } else {
+      var f = el("div", { class: "card" });
+      var ui = el("input", { value: L.u || "", placeholder: hq ? t("email") : t("usernameEg").replace("admin.", J2.eg + "."), type: hq ? "email" : "text", autocomplete: hq ? "email" : "username", autocapitalize: "none", autocorrect: "off", spellcheck: "false", "aria-label": hq ? t("email") : t("usernameOnly") });
+      var pw = el("input", { type: "password", value: L.pw || "", placeholder: hq ? t("password") : t("pinOrPw"), autocomplete: "current-password", inputmode: hq ? "text" : "numeric", maxlength: hq ? null : String(PIN_N), "aria-label": hq ? t("password") : t("pinOrPw") });
+      ui.addEventListener("input", function () { L.u = ui.value; });
+      pw.addEventListener("input", function () { L.pw = pw.value; });
+      function go() {
+        L.u = ui.value.trim(); L.pw = pw.value;
+        if (hq) { if (!L.pw) { L.err = t("wrongHq"); hooks.render(); return; } doLogin(L.u, L.pw, true); return; }
+        if (!L.u || !L.pw) { L.err = t("wrongLogin"); hooks.render(); return; }
+        if (L.u.indexOf("@") >= 0) { L.err = t("emailIsHq"); hooks.render(); return; }
+        doLogin(L.u, L.pw);
+      }
+      [ui, pw].forEach(function (x) { x.addEventListener("keydown", function (e) { if (e.key === "Enter") { if (x === ui) pw.focus(); else go(); } }); });
+      f.append(chip, el("h2", { style: "margin:" + (chip ? "10px" : "0") + " 0 2px", text: hq ? "HQ" : t("loginFor") }),
+        el("p", { class: "small muted", style: "margin:0 0 12px", text: hq ? t("hqFormSub") : t("forWho", { who: t(J2.who) }) + " " + t("teamFormSub").replace("admin.", J2.eg + ".") }),
+        el("label", { class: "wl-lab", text: hq ? t("email") : t("usernameOnly") }), ui, el("div", { style: "height:10px" }),
+        el("label", { class: "wl-lab", text: hq ? t("password") : t("pinOrPw") }), pw, err,
+        el("button", { class: "btn primary block big1", style: "margin-top:12px", text: L.busy ? "…" : t("login"), disabled: L.busy, onclick: go }),
+        el("p", { class: "small muted center", style: "margin:10px 0 0", text: hq ? t("forgotPw") : t("noUser") + " " + t("forgotPin") }));
+      if (!hq && u) f.append(el("p", { class: "center", style: "margin:8px 0 0" }, el("button", { class: "link", text: t("back") + ": " + u.name, onclick: function () { L.other = false; L.err = ""; hooks.render(); } })));
+      wrap.append(f);
+      if (hq && !L.u) { try { var em = localStorage.getItem("mw-hq-email"); if (em) { L.u = em; ui.value = em; } } catch (e) { } }
+      setTimeout(function () { if (document.activeElement === document.body || !document.activeElement) (L.u ? pw : ui).focus(); }, 60);
     }
-    wrap.append(el("p", { class: "small muted", style: "margin:2px 0 14px", text: t("pickOne") }),
-      tile(WH_ICON.box, t("teamTitle"), t("teamSub"), function () { L.mode = "team"; L.err = ""; hooks.render(); }, "main"),
-      tile(WH_ICON.home, "HQ", t("hqSub"), function () { L.mode = "hq"; L.err = ""; L.u = ""; hooks.render(); }));
-    /* the plant code only while a warehouse still logs in that way */
-    if (!(S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length)) wrap.append(tile(WH_ICON.count, t("plantTitle"), t("plantSub"), function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); }, "muted"));
-    if (u) wrap.append(el("p", { class: "center", style: "margin:12px 0 0" }, el("button", { class: "link", text: t("back") + ": " + u.name, onclick: function () { L.mode = ""; L.err = ""; hooks.render(); } })));
   }
-  wrap.append(el("p", { class: "center small muted", style: "margin-top:22px", text: "Version " + APP_VERSION }));
+  wrap.append(el("p", { class: "center small muted", style: "margin-top:20px", text: "Version " + APP_VERSION }));
   app.append(wrap);
 }
 hooks.renderLogin = renderLogin;
@@ -215,8 +280,9 @@ async function doLogin(user, pass, hq) {
       hooks.render(); return;
     }
     w.branch = r.branch;
-    if (r.mustChange) { w.pin = { step: "new", person: r.person, token: r.token, res: r, v: "" }; w.login = {}; hooks.render(); window.scrollTo(0, 0); return; }
-    w.login = {}; startSession(r);
+    var job = L.job || "";
+    if (r.mustChange) { w.pin = { step: "new", person: r.person, token: r.token, res: r, v: "", job: job }; w.login = {}; hooks.render(); window.scrollTo(0, 0); return; }
+    w.login = {}; startSession(r, job);
   } catch (e) { L.busy = false; L.pin = ""; L.err = e.code === "OFFLINE" ? t("offline") : errText(e); hooks.render(); }
 }
 
@@ -249,10 +315,10 @@ async function submitPin() {
   if (!st || st.busy) return;
   if (st.step === "new") { st.first = st.v; st.v = ""; st.step = "again"; hooks.render(); return; }
   if (st.v !== st.first) { st.v = ""; st.first = ""; st.step = "new"; st.err = t("pinsDiffer"); hooks.render(); return; }
-  try { st.busy = true; hooks.render(); await rpc("person_set_pin", { p_token: st.token, p_pin: st.v }); st.busy = false; startSession(st.res); }
+  try { st.busy = true; hooks.render(); await rpc("person_set_pin", { p_token: st.token, p_pin: st.v }); st.busy = false; startSession(st.res, st.job); }
   catch (e) { st.busy = false; st.v = ""; st.first = ""; st.step = "new"; st.err = e.code === "OFFLINE" ? t("offline") : errText(e); hooks.render(); }
 }
-async function startSession(r) {
+async function startSession(r, job) {
   var w = S.wh;
   if (w.langPicked && w.lang !== r.person.lang) { r.person.lang = w.lang; rpc("person_set_lang", { p_token: r.token, p_lang: w.lang }).catch(function () { }); }
   w.langPicked = false;
@@ -266,6 +332,29 @@ async function startSession(r) {
   loadBranch(w.branch).then(hooks.render, function () { });
   if (has(["lo", "om"])) loadLsh().then(hooks.render, function () { });
   if (S.mine && Object.keys(S.mine.sessions).some(function (k) { return S.mine.sessions[k].dirty; })) flush();
+  store("mw-branch", r.branch); w.jobs = null;
+  goJob(job);
+}
+/* straight to the job picked on the first page; a person without that role is told, with the jobs they do have */
+function goJob(job) {
+  var w = S.wh; w.denied = null;
+  if (!job || !JOBS[job]) return;
+  if (!has(JOBS[job].roles)) { w.denied = job; hooks.render(); return; }
+  if (job === "dcc") whGo("count");
+  else if (job === "lsh") whGo("stock");
+  else if (job === "take") joinTake();
+  else whGo("today");
+}
+function renderDenied(app) {
+  var w = S.wh, p = w.person, J = JOBS[w.denied];
+  var mine = Object.keys(JOBS).filter(function (k) { return has(JOBS[k].roles); });
+  var box = el("div", { class: "card center", style: "padding:26px 18px" },
+    el("div", { class: "gateic", style: "margin:0 auto 10px;background:var(--warnbg);color:var(--warn)" }, "!"),
+    el("h2", { style: "margin:0 0 6px", text: t("cantDo", { name: p.name.split(" ")[0], job: t(J.name).toLowerCase() }) }),
+    el("p", { class: "muted", style: "margin:0 0 16px", text: t("cantDoSub", { u: p.username, who: t(J.who) }) }));
+  mine.forEach(function (k, i) { box.append(el("button", { class: "btn block" + (i === 0 ? " primary" : ""), style: "margin-top:8px", text: t("goToJob", { job: t(JOBS[k].name) }), onclick: function () { goJob(k); } })); });
+  box.append(el("button", { class: "btn block", style: "margin-top:8px", text: t("notMe"), onclick: function () { w.denied = null; signOut(); } }));
+  app.append(box);
 }
 
 /* ---------- monthly stock take: a staff member opens counting on this phone for the helpers ---------- */

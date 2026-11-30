@@ -3,6 +3,13 @@ import { S } from "./state.js";
 
 var W = {
   en: {
+    gMorning: "Good morning", gAfternoon: "Good afternoon", gEvening: "Good evening", workingOn: "What are you working on?",
+    jDcc: "Daily count", jDccWho: "Admin · Supervisor", jLsh: "Stock movements", jLshWho: "LO · OM", jTake: "Monthly stock take", jTakeWho: "Admin · Supervisor · OM, then helpers",
+    jOm: "Ops Manager", jOmWho: "Approve · differences · close the day · people", jDone: "Done today ✓", jReady: "Today's list is ready", jClosed: "Closed",
+    jStopped: "No count today", jWaitMb52: "Waiting for HQ's stock", jOpenNow: "Open now", jNotOpen: "Not open yet", jLshOff: "Not on Stock yet", jDayClosed: "Day closed ✓",
+    closeBy: "Close by {t}", dueToday: "DUE TODAY", skusCounted: "{n} of {m} SKUs counted", startArrow: "Start →", hqTeam: "HQ team?", hqLink: "Log in with email →",
+    loginFor: "Log in", forWho: "For {who}.", cantDo: "{name} can't do the {job}", cantDoSub: "{u} is not set up for this job. Pick one of yours, or log out so the right person can log in.",
+    goToJob: "Go to {job}",
     pickOne: "Pick one to log in.", teamTitle: "Warehouse team", teamSub: "OM, Admin, Supervisor, LO · username and PIN", hqSub: "Email and password",
     plantTitle: "NDD still on the plant code", plantSub: "Count or supervisor login · temporary", teamFormSub: "Your username looks like admin.1503. Your PIN is 6 digits.",
     hqFormSub: "Your HQ email and password. Owner: password only.", usernameOnly: "Username", usernameEg: "e.g. admin.1503", email: "Email",
@@ -46,6 +53,13 @@ var W = {
     offline: "No signal. Try again when you have signal.", language: "Bahasa Melayu", cannotUndo: "Can't undo", stockReset: "Stock reset by HQ", unsaved: "Not saved yet", discard: "Discard", continueEntry: "Continue"
   },
   ms: {
+    gMorning: "Selamat pagi", gAfternoon: "Selamat petang", gEvening: "Selamat malam", workingOn: "Apa kerja anda sekarang?",
+    jDcc: "Kiraan harian", jDccWho: "Admin · Penyelia", jLsh: "Pergerakan stok", jLshWho: "LO · OM", jTake: "Kiraan stok bulanan", jTakeWho: "Admin · Penyelia · OM, kemudian pembantu",
+    jOm: "Ops Manager", jOmWho: "Lulus · perbezaan · tutup hari · pekerja", jDone: "Selesai hari ini ✓", jReady: "Senarai hari ini sedia", jClosed: "Ditutup",
+    jStopped: "Tiada kiraan hari ini", jWaitMb52: "Menunggu stok dari HQ", jOpenNow: "Dibuka sekarang", jNotOpen: "Belum dibuka", jLshOff: "Belum guna Stok", jDayClosed: "Hari ditutup ✓",
+    closeBy: "Tutup sebelum {t}", dueToday: "PERLU HARI INI", skusCounted: "{n} daripada {m} SKU dikira", startArrow: "Mula →", hqTeam: "Pasukan HQ?", hqLink: "Log masuk dengan emel →",
+    loginFor: "Log masuk", forWho: "Untuk {who}.", cantDo: "{name} tidak boleh buat {job}", cantDoSub: "{u} bukan untuk kerja ini. Pilih kerja anda, atau log keluar supaya orang yang betul boleh log masuk.",
+    goToJob: "Pergi ke {job}",
     pickOne: "Pilih satu untuk log masuk.", teamTitle: "Pasukan gudang", teamSub: "OM, Admin, Penyelia, LO · nama pengguna dan PIN", hqSub: "Emel dan kata laluan",
     plantTitle: "NDD masih guna kod plant", plantSub: "Kiraan atau log masuk penyelia · sementara", teamFormSub: "Nama pengguna anda seperti admin.1503. PIN anda 6 digit.",
     hqFormSub: "Emel dan kata laluan HQ anda. Pemilik: kata laluan sahaja.", usernameOnly: "Nama pengguna", usernameEg: "cth. admin.1503", email: "Emel",
