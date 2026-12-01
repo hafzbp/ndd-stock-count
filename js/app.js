@@ -1,6 +1,7 @@
 /* App shell: start-up, header, tabs, admin/owner login, sync loop, in-app browser screen. */
 import { S, hooks, loadLocal, saveTokens, sync, flush, syncPill, cur, isAdmin, isOwner, anyDirty, backup, tabGuard, store } from "./state.js";
 import { rpc } from "./api.js";
+import { TEST } from "./config.js";
 import { $, el, pill, msg, openModal, closeModal, errText, labelTables, confirmBox, toast } from "./ui.js";
 import { renderCount, withPin, loadMaster, loadBranch, roleName, kindShort } from "./count.js";
 import { renderMaster, loadAdmin } from "./master.js";
@@ -26,7 +27,7 @@ window.addEventListener("resize", setHH);
 function render() {
   setHH();
   if (whMode()) {
-    $("#sub").textContent = whSub(); $("#title").textContent = "MY Warehouse"; document.title = "MY Warehouse";
+    $("#sub").textContent = whSub(); $("#title").textContent = "MY Warehouse"; document.title = (TEST ? "TEST · " : "") + "MY Warehouse";
     drawHeader(); if (!S.cfg) return;
     var wapp = $("#app"); wapp.innerHTML = ""; $("#foot").classList.add("hidden");
     if (inAppGate(wapp)) return;
@@ -34,7 +35,7 @@ function render() {
   }
   var m = cur();
   $("#sub").textContent = m && m.member ? (kindShort() + " · " + m.branch + " · " + (S.take && S.take.mode === "single" ? "" : roleName(sessRole(m)) + " · ") + m.member) : (isOwner() ? "Owner" : isAdmin() ? "Admin" : supMode() ? "Supervisor · " + S.sup.branch : ((S.take && S.take.name) || "Stock take"));
-  if (S.cfg && S.cfg.title) { $("#title").textContent = S.cfg.title; document.title = S.cfg.title; }
+  if (S.cfg && S.cfg.title) { $("#title").textContent = S.cfg.title; document.title = (TEST ? "TEST · " : "") + S.cfg.title; }
   drawHeader();
   if (!S.cfg) return;
   var app = $("#app"); app.innerHTML = ""; $("#foot").classList.add("hidden");
@@ -262,7 +263,7 @@ async function tick() {
 
 async function init() {
   $("#lockBtn").addEventListener("click", onLockBtn);
-  if (/[?&]api=/.test(location.search)) $("#dashBtn").href = "dashboard/" + location.search;
+  if (/[?&](api|env)=/.test(location.search)) $("#dashBtn").href = "dashboard/" + location.search;
   $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal" && !e.target.classList.contains("lock")) closeModal(); });
   loadLocal(); loadSupTok(); initWH();
   tabGuard(function () {

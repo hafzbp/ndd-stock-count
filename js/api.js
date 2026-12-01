@@ -1,5 +1,5 @@
 /* All server calls go through here. */
-import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+import { SUPABASE_URL, SUPABASE_KEY, TEST } from "./config.js";
 
 function fail(message, code, status) { var e = new Error(message); e.code = code; e.status = status; return e; }
 
@@ -14,10 +14,10 @@ function clean(m) { return String(m || "").replace(/^[A-Z_ ]+:\s*/, ""); }
 export async function rpc(name, args) {
   var r;
   try {
-    r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
+    r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + (TEST ? "test_rpc" : name), {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(args || {})
+      body: JSON.stringify(TEST ? { p_fn: name, p_args: args || {} } : (args || {}))
     });
   } catch (e) { throw fail("No connection to the server.", "OFFLINE", 0); }
   var txt = await r.text(), body = null;
@@ -33,7 +33,7 @@ export async function rpc(name, args) {
 export async function fn(name, body) {
   var r;
   try {
-    r = await fetch(SUPABASE_URL + "/functions/v1/" + name, {
+    r = await fetch(SUPABASE_URL + "/functions/v1/" + name + (TEST ? "-test" : ""), {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
       body: JSON.stringify(body || {})
