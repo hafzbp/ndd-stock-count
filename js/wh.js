@@ -201,6 +201,7 @@ export function renderLogin(app) {
     var grid = el("div", { class: "wj-grid" }); rest.forEach(function (k) { grid.append(tile(k)); });
     if (!hero) grid.append(tile("om")); wrap.append(grid);
     if (hero) wrap.append(tile("om", true));
+    installCard(wrap);
     wrap.append(el("p", { class: "wj-hq" }, el("span", { text: t("hqTeam") + " " }), el("button", { class: "link strong", text: t("hqLink"), onclick: function () { L.mode = "hq"; L.job = ""; L.err = ""; L.u = ""; hooks.render(); } })));
     /* only while a warehouse still logs in with the plant code */
     if (!(S.cfg && S.cfg.plantLogin === false && (S.cfg.branches || []).length)) wrap.append(el("p", { class: "center small", style: "margin:4px 0 0" }, el("button", { class: "link", text: t("usePlant"), onclick: function () { S.plantPad = true; store("mw-plant", 1); hooks.render(); window.scrollTo(0, 0); } })));
@@ -355,6 +356,26 @@ function renderDenied(app) {
   mine.forEach(function (k, i) { box.append(el("button", { class: "btn block" + (i === 0 ? " primary" : ""), style: "margin-top:8px", text: t("goToJob", { job: t(JOBS[k].name) }), onclick: function () { goJob(k); } })); });
   box.append(el("button", { class: "btn block", style: "margin-top:8px", text: t("notMe"), onclick: function () { w.denied = null; signOut(); } }));
   app.append(box);
+}
+
+/* ---------- "Install on this phone": Android gets the browser's install offer, iPhone the Share → Add to Home Screen hint ---------- */
+var instHooked = false;
+function installCard(wrap) {
+  if (!instHooked) { instHooked = true; window.addEventListener("mw-installable", function () { hooks.render(); }); }
+  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (standalone || window.__mwInstalled) return;
+  var later = Number(store("mw-inst-later") || 0); if (later && Date.now() - later < 7 * 864e5) return;
+  var ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (!window.__mwInstall && !ios) return;
+  var share = el("span", { class: "wi-share", "aria-label": "Share" }, svg('<path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', 15));
+  var sub = ios ? el("small", {}, t("instIos", { s: "§" }).split("§")[0], share, t("instIos", { s: "§" }).split("§")[1]) : el("small", { text: t("instSub") });
+  wrap.append(el("div", { class: "wj-inst" },
+    el("img", { src: "assets/icon-app-192.png", alt: "", class: "wi-ic" }),
+    el("span", { class: "wi-tx" }, el("b", { text: t("instTitle") }), sub),
+    el("span", { class: "wi-act" },
+      ios ? null : el("button", { class: "btn primary", text: t("instBtn"), onclick: async function () {
+        var p = window.__mwInstall; if (!p) return; p.prompt(); try { await p.userChoice; } catch (e) { } window.__mwInstall = null; hooks.render(); } }),
+      el("button", { class: "link", text: t("instLater"), onclick: function () { store("mw-inst-later", String(Date.now())); hooks.render(); } }))));
 }
 
 /* ---------- monthly stock take: a staff member opens counting on this phone for the helpers ---------- */

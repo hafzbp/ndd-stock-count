@@ -8,9 +8,13 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MY Warehouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=2.25.1">
+<link rel="stylesheet" href="css/app.css?v=2.26.0">
 </head>
 <body>
 <header>
@@ -27,6 +31,10 @@
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="toast" role="status"></div>
 <script>
+/* installable app: keep the browser's install offer for the "Install on this phone" card */
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__mwInstall = e; window.dispatchEvent(new Event("mw-installable")); });
+window.addEventListener("appinstalled", function () { window.__mwInstall = null; window.__mwInstalled = true; window.dispatchEvent(new Event("mw-installable")); });
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(function () { });
 /* New version? Re-download every file first, so the phone never mixes old and new code (GitHub Pages lets browsers cache files ~10 min). */
 (function () {
   var FILES = ["js/api.js", "js/app.js", "js/config.js", "js/count.js", "js/daily.js", "js/dcc.js", "js/export.js", "js/home.js", "js/hqdash.js", "js/hqreset.js", "js/kpi.js", "js/master.js", "js/mdash.js", "js/signed.js", "js/mres.js", "js/importprev.js", "js/photos.js", "js/pure.js", "js/scan.js", "js/setup.js", "js/state.js", "js/sup.js", "js/today.js", "js/ui.js", "js/i18n.js", "js/wh.js", "js/lsh.js", "js/skuphotos.js", "js/whadmin.js", "css/app.css"], KEY = "ndd2-ver";
