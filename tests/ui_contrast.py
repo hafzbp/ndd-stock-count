@@ -4,6 +4,18 @@ from photogate import gate
 # Fresh server: BOOTSTRAP_CODE=SETUP-123 SEED_BRANCHES="NDD Alpha,NDD Beta" node server.mjs  (needs /tmp/ndd-ui/mb52.xlsx)
 import os, sys, json
 from playwright.sync_api import sync_playwright
+TABMAP = {"Today": ("Overview", None), "Daily": ("Count", "Daily count"), "Monthly": ("Count", "Monthly stock take"), "Master": ("Count", "Monthly live counts"), "Dashboard": ("KPI", None), "Settings": ("Setup", "Settings"), "Count": ("Count", "Count here")}
+def tab(pg, name):
+    # 2.2x HQ menu: Overview / Stock / Count / KPI / Setup with sub-tabs
+    t, s = TABMAP.get(name, (name, None)); pg.click(f"#tabs button:text-is('{t}')")
+    if s: pg.click(f".subtabs button:text-is('{s}')")
+def sc(pg):
+    # 2.24: first page asks for the job; NDDs on the plant code are one tap away
+    pg.wait_for_selector(":text('Start counting'), .wj-title")
+    if pg.locator(".wj-title").count(): pg.click("text=Count with the plant code")
+    pg.wait_for_selector("text=Start counting")
+def at_start(pg): return pg.is_visible("text=Start counting") or pg.is_visible(".wj-title")
+
 
 BASE = os.environ.get("BASE", "http://localhost:8787"); OUT = "/tmp/ndd-ui"; SCHEME = sys.argv[1] if len(sys.argv) > 1 else "dark"
 AUDIT = r"""() => {
@@ -43,20 +55,20 @@ with sync_playwright() as p:
     ow.fill("input[placeholder='Setup code']", "SETUP-123"); ow.fill("input[placeholder^='New owner password']", "OwnerPass1"); ow.fill("input[placeholder='Repeat password']", "OwnerPass1"); ow.click(SB("Save")); ow.click(SB("OK"))
     audit(ow, "monthly wizard step 1")
     ow.fill("input[placeholder='Cycle count Nov week 4']", "Nov W4"); ow.click(".choice:has-text('Partial')"); ow.click(B("Save and continue")); ow.wait_for_timeout(500); audit(ow, "monthly wizard step 2 skus")
-    ow.click("#tabs button:text-is('Daily')"); ow.wait_for_selector("text=Daily stock (MB52)"); audit(ow, "daily empty")
+    tab(ow, 'Daily'); ow.wait_for_selector("text=Daily stock (MB52)"); audit(ow, "daily empty")
     ow.set_input_files(".card:has(h3:text-is('Daily stock (MB52)')) input[type=file]", f"{OUT}/mb52.xlsx"); ow.wait_for_selector("#sheet >> text=New branches in this MB52"); audit(ow, "modal new branches")
     ow.click(SB("Continue")); ow.wait_for_selector("#sheet >> text=Load MB52?"); ow.click(SB("Load")); ow.wait_for_selector("#sheet >> text=Daily stock loaded", timeout=20000); ow.click(SB("OK"))
     ow.wait_for_selector("text=Daily counts ·"); audit(ow, "daily with lists")
     ow.click(".wrow:has(.whn b:text-is('NDD Alpha'))"); ow.wait_for_selector(".detail .dacts"); audit(ow, "daily detail"); ow.click(".detail button:text-is('ABC')"); ow.wait_for_selector("#sheet >> text=ABC"); audit(ow, "modal ABC"); ow.click(SB("Close"))
-    ow.click("#tabs button:text-is('Settings')"); ow.wait_for_selector("text=Daily cycle count"); audit(ow, "settings")
+    tab(ow, 'Settings'); ow.wait_for_selector("text=Daily cycle count"); audit(ow, "settings")
     ow.click(".whc:has(.whn b:text-is('NDD Alpha')) button:text-is('Edit')"); ow.wait_for_selector("#sheet >> text=Working days"); audit(ow, "modal edit warehouse"); ow.click(SB("Create PIN")); ow.click(SB("Create")); ow.wait_for_selector("#sheet >> text=PIN:")
     pin = ow.inner_text("#sheet").split("PIN: ")[1][:6]; audit(ow, "modal PIN"); ow.click(SB("OK"))
-    ow.click("#tabs button:text-is('Today')"); ow.wait_for_selector(".whlist .whrow"); ow.wait_for_timeout(500); audit(ow, "today")
-    ow.click("#tabs button:text-is('Monthly')"); ow.wait_for_timeout(800); audit(ow, "monthly")
-    ow.click("#tabs button:text-is('Dashboard')"); ow.wait_for_selector("text=Compliance · warehouse × day"); audit(ow, "dashboard admin")
+    tab(ow, 'Today'); ow.wait_for_selector(".whlist .whrow"); ow.wait_for_timeout(500); audit(ow, "today")
+    tab(ow, 'Monthly'); ow.wait_for_timeout(800); audit(ow, "monthly")
+    tab(ow, 'Dashboard'); ow.wait_for_selector("text=Compliance · warehouse × day"); audit(ow, "dashboard admin")
     ow.click("button.chip:has-text('Demo data')"); ow.wait_for_selector("text=Made-up numbers"); ow.wait_for_timeout(300); audit(ow, "dashboard KPI demo"); ow.click("button.chip:has-text('Demo data')"); ow.wait_for_timeout(300)
-    ow.click("#tabs button:text-is('Master')"); ow.wait_for_timeout(800); audit(ow, "master")
-    op = page(390, 844); op.goto(BASE + "/?api=local"); op.wait_for_selector("text=Start counting"); audit(op, "counter plant code")
+    tab(ow, 'Master'); ow.wait_for_timeout(800); audit(ow, "master")
+    op = page(390, 844); op.goto(BASE + "/?api=local"); sc(op); audit(op, "counter plant code")
     for d in "1501": op.click(f".pad button:text-is('{d}')")
     op.click("button:text-is('Next')"); op.wait_for_selector(".task"); audit(op, "counter confirm")
     op.wait_for_selector("text=Who is counting?"); audit(op, "counter names")

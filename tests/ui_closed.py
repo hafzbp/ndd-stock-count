@@ -6,6 +6,18 @@ def check(n,c,e=""):
     if c: ok+=1; print("  ✓",n)
     else: bad+=1; print("  ✗",n,str(e)[:600])
 from playwright.sync_api import sync_playwright
+TABMAP = {"Today": ("Overview", None), "Daily": ("Count", "Daily count"), "Monthly": ("Count", "Monthly stock take"), "Master": ("Count", "Monthly live counts"), "Dashboard": ("KPI", None), "Settings": ("Setup", "Settings"), "Count": ("Count", "Count here")}
+def tab(pg, name):
+    # 2.2x HQ menu: Overview / Stock / Count / KPI / Setup with sub-tabs
+    t, s = TABMAP.get(name, (name, None)); pg.click(f"#tabs button:text-is('{t}')")
+    if s: pg.click(f".subtabs button:text-is('{s}')")
+def sc(pg):
+    # 2.24: first page asks for the job; NDDs on the plant code are one tap away
+    pg.wait_for_selector(":text('Start counting'), .wj-title")
+    if pg.locator(".wj-title").count(): pg.click("text=Count with the plant code")
+    pg.wait_for_selector("text=Start counting")
+def at_start(pg): return pg.is_visible("text=Start counting") or pg.is_visible(".wj-title")
+
 BASE="http://localhost:8787"; OUT="/tmp/ndd-ui"
 def B(t): return f'button:has-text("{t}")'
 def SB(t): return f'#sheet button:has-text("{t}")'
@@ -18,7 +30,7 @@ with sync_playwright() as p:
     ow.wait_for_selector("#sheet >> text=Load MB52?"); ow.click(SB("Load")); ow.wait_for_selector("#sheet >> text=plant codes ready", timeout=20000); ow.click(SB("OK")); ow.click("main button:text-is('Continue')")
     ow.click("main button:text-is('Open counting')"); ow.click("#sheet button:text-is('Open')"); ow.wait_for_selector(".state.open")
     ctx=b.new_context(viewport={"width":390,"height":844}); op=ctx.new_page(); errs=[]; op.on("pageerror", lambda e: errs.append(str(e)))
-    op.goto(BASE+"/?api=local"); op.wait_for_selector("text=Start counting")
+    op.goto(BASE+"/?api=local"); sc(op)
     for d in "1501": op.click(f".pad button:text-is('{d}')")
     op.click("button:text-is('Next')"); op.wait_for_selector("text=Who is counting?")
     op.fill("input[placeholder*='name' i]","Ali"); op.keyboard.press("Enter"); op.wait_for_timeout(300); op.click(B("Start count")); op.wait_for_selector("text=COUNT - count every SKU"); gate(op)
@@ -28,9 +40,9 @@ with sync_playwright() as p:
     op.reload(); op.wait_for_timeout(3000)
     check("closed: clear 'Counting is closed' card with a Done button", op.is_visible("text=Counting is closed") and op.is_visible(B("Done - back to start")), op.inner_text("main")[:300])
     op.click(B("Done - back to start")); op.wait_for_timeout(1200)
-    check("Done: back to the plant code screen, no 'Continue a count' for the closed stock take", op.is_visible("text=Start counting") and not op.is_visible("text=Continue a count"), op.inner_text("main")[:300])
+    check("Done: back to the plant code screen, no 'Continue a count' for the closed stock take", at_start(op) and not op.is_visible("text=Continue a count"), op.inner_text("main")[:300])
     op.reload(); op.wait_for_timeout(2500)
-    check("after refresh: still the start screen (not stuck on the closed count)", op.is_visible("text=Start counting") and not op.is_visible("text=Continue a count") and not op.is_visible("text=Counting is closed"), op.inner_text("main")[:300])
+    check("after refresh: still the start screen (not stuck on the closed count)", at_start(op) and not op.is_visible("text=Continue a count") and not op.is_visible("text=Counting is closed"), op.inner_text("main")[:300])
     print("owner deletes the closed stock take")
     ow.click(B("Delete")); ow.wait_for_selector("#sheet >> text=Delete “Trial 3”?")
     ow.fill("#sheet input", "Trial"); ow.click(SB("Delete for good")); check("wrong name refused", "Type the name exactly" in ow.inner_text("#sheet"))

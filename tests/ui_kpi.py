@@ -2,6 +2,18 @@
 # Fresh server: BOOTSTRAP_CODE=SETUP-123 node server.mjs
 import json
 from playwright.sync_api import sync_playwright
+TABMAP = {"Today": ("Overview", None), "Daily": ("Count", "Daily count"), "Monthly": ("Count", "Monthly stock take"), "Master": ("Count", "Monthly live counts"), "Dashboard": ("KPI", None), "Settings": ("Setup", "Settings"), "Count": ("Count", "Count here")}
+def tab(pg, name):
+    # 2.2x HQ menu: Overview / Stock / Count / KPI / Setup with sub-tabs
+    t, s = TABMAP.get(name, (name, None)); pg.click(f"#tabs button:text-is('{t}')")
+    if s: pg.click(f".subtabs button:text-is('{s}')")
+def sc(pg):
+    # 2.24: first page asks for the job; NDDs on the plant code are one tap away
+    pg.wait_for_selector(":text('Start counting'), .wj-title")
+    if pg.locator(".wj-title").count(): pg.click("text=Count with the plant code")
+    pg.wait_for_selector("text=Start counting")
+def at_start(pg): return pg.is_visible("text=Start counting") or pg.is_visible(".wj-title")
+
 BASE = "http://localhost:8787"; OUT = "/tmp/ndd-ui"
 ok = 0; bad = 0
 def check(n, c, e=""):
@@ -37,7 +49,7 @@ with sync_playwright() as p:
     check("untick: mark removed", rpc(ow, "admin_load", {})["takeInfo"].get("kpiMonth") is None)
 
     print("settings: minimum SKUs + holidays")
-    ow.click("#tabs button:text-is('Settings')"); ow.wait_for_selector("text=Holidays (KPI001)"); ow.wait_for_selector("text=No holidays yet.")
+    tab(ow, 'Settings'); ow.wait_for_selector("text=Holidays (KPI001)"); ow.wait_for_selector("text=No holidays yet.")
     hc = ".card:has(h3:text-is('Holidays (KPI001)'))"
     ow.click(f"{hc} {B('Add holiday')}"); check("date required", ow.is_visible("#sheet >> text=Pick the date")); ow.click(SB("OK"))
     ow.fill(f"{hc} input[type=date]", "2026-12-25"); ow.fill(f"{hc} input[type=text]", "Christmas"); ow.click(f"{hc} {B('Add holiday')}"); ow.wait_for_timeout(500)
@@ -49,7 +61,7 @@ with sync_playwright() as p:
     mn.fill("12"); ow.click(B("Save rules")); ow.click(SB("OK")); ow.wait_for_timeout(300)
 
     print("dashboard: live (nothing yet)")
-    ow.click("#tabs button:text-is('Dashboard')"); ow.wait_for_selector("text=KPI · Nov 2026"); ow.wait_for_selector("text=Daily cycle count", timeout=15000); ow.wait_for_selector("text=Needs attention")
+    tab(ow, 'Dashboard'); ow.wait_for_selector("text=KPI · Nov 2026"); ow.wait_for_selector("text=Daily cycle count", timeout=15000); ow.wait_for_selector("text=Needs attention")
     dt = ow.inner_text("main")
     check("KPI section on top with both KPIs", dt.index("KPI · Nov 2026") < dt.index("Daily operations") and "KPI001" in dt and "KPI002" in dt, dt[:500])
     check("min SKUs from Settings shown in KPI001 rule", "at least 12 SKUs" in dt)
@@ -95,7 +107,7 @@ with sync_playwright() as p:
     # iPad + dark
     ip = b.new_page(viewport={"width": 820, "height": 1180}, color_scheme="dark")
     ip.goto(BASE + "/?api=local"); ip.evaluate("t => localStorage.setItem('ndd2-admin', t)", ow.evaluate("localStorage.getItem('ndd2-admin')")); ip.goto(BASE + "/?api=local")
-    ip.click("#tabs button:text-is('Dashboard')"); ip.click("button.chip:has-text('Demo data')"); ip.wait_for_selector("text=Made-up numbers"); ip.wait_for_timeout(400)
+    tab(ip, 'Dashboard'); ip.click("button.chip:has-text('Demo data')"); ip.wait_for_selector("text=Made-up numbers"); ip.wait_for_timeout(400)
     sw = ip.evaluate("document.documentElement.scrollWidth"); check("iPad: no sideways scroll on the page", sw <= 820, sw)
     ip.screenshot(path=f"{OUT}/kpi_demo_ipad_dark.png", full_page=True)
     # public dashboard (no login)
