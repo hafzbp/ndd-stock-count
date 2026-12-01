@@ -169,15 +169,17 @@ function guide(D, s) {
       "Look at SKUs marked OVER in the list below: they are counted again tomorrow automatically.",
       "Nothing else to do."]);
   } else {
-    var n = ti.skuCount, msgTxt = "Today's cycle count - " + D.branch + ": " + n + " SKU(s).\nOpen " + link + " , enter plant code " + (w.plant || "") + " and count the list" + (w.to ? " before " + w.to : "") + ", then submit.";
+    /* NDDs on username + PIN: the counter picks Daily count and logs in; the plant code is only for the old NDDs */
+    var ppl = !!(S.sup && S.sup.wh), how = ppl ? "pick Daily count, log in with your username and PIN" : "enter plant code " + (w.plant || "");
+    var n = ti.skuCount, msgTxt = "Today's cycle count - " + D.branch + ": " + n + " SKU(s).\nOpen " + link + " , " + how + " and count the list" + (w.to ? " before " + w.to : "") + ", then submit.";
     steps([
       el("span", {}, "Send the counter today's task: ", el("button", { class: "link", text: "copy message", onclick: function () { copy(msgTxt); } }), " or ", el("a", { href: "https://wa.me/?text=" + encodeURIComponent(msgTxt), target: "_blank", rel: "noopener", text: "send on WhatsApp" }), "."),
-      "The counter opens the app on their phone, enters plant code " + (w.plant || "") + " and counts the " + n + " SKU(s) below" + (w.to ? ", before " + w.to : "") + ".",
+      (ppl ? "The Admin (or you) opens the app, picks Daily count, logs in and counts the " : "The counter opens the app on their phone, enters plant code " + (w.plant || "") + " and counts the ") + n + " SKU(s) below" + (w.to ? ", before " + w.to : "") + ".",
       "Come back here after they submit to check the result. You can watch progress live (↻).",
       "Can't count today? Use “Skip today” with a reason. Need an extra SKU checked? Use “+ Add SKU to today”."]);
     if (s.t === "Counting") c.append(el("p", { class: "small", style: "margin:8px 0 0", text: "Counting has started - waiting for the counter to submit." }));
   }
-  c.append(el("p", { class: "small muted", style: "margin:10px 0 0", text: "You don't start counts yourself: the daily list is made automatically every working day from HQ's stock upload (most valuable SKUs more often), and HQ starts the monthly full stock take." }));
+  c.append(el("p", { class: "small muted", style: "margin:10px 0 0", text: (S.sup && S.sup.wh ? "The" : "You don't start counts yourself: the") + " daily list is made automatically every working day from HQ's stock upload (most valuable SKUs more often), and HQ starts the monthly full stock take." }));
   return c;
 }
 function copy(t) {

@@ -129,7 +129,11 @@ function formLines(app, f) {
   var fixed = f.type === "fail_back" || f.type === "reversal" || f.type === "redeliver";
   app.append(el("div", { class: "wh-docline" }, el("span", { class: "small muted", text: t("doc_" + f.type) }), el("b", { text: f.doc || "-" })));
   if (f.type === "reversal") {
-    var ref = el("input", { value: f.ref, inputmode: "numeric", oninput: function () { f.ref = ref.value.trim(); saveDraft(); } });
+    var ref = el("input", { value: f.ref, inputmode: "numeric", oninput: function () {
+      f.ref = ref.value.trim(); saveDraft();
+      /* the Save button is drawn below: switch it on as soon as the number is typed */
+      var b = app.querySelector("button.big1"); if (b) b.disabled = !(f.ref && f.lines.some(function (l) { return l.qty > 0; }));
+    } });
     app.append(field(t("refNo"), ref));
   }
   if (f.type === "fail_back") {
