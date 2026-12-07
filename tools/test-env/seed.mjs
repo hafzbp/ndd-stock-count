@@ -2,12 +2,17 @@
 // (the same SQL as live), day by day from 2 Nov to this morning, then writes it as SQL for
 // the test schema. Run from tests/:  node ../tools/test-env/seed.mjs  → ../tools/test-env/seed.sql
 // Dummy only: made-up names, stock and counts. Product master is copied from live when loading.
+// Logins come from the environment, never from this file:
+//   TEST_PIN=<6 digits> TEST_HQPW=<password> TEST_OWNERPW=<password> SEED_TODAY=2026-12-07 node ../tools/test-env/seed.mjs
+// skus.json (pack sizes, usual quantities, unit cost from MB52), seed.sql and mb52_today.json stay on the
+// machine that builds them (.gitignore): they carry real costs. Load seed.sql straight into the test schema.
 import { setup, rpc, db } from "../../tests/server.mjs";
 import fs from "node:fs";
 
 const OUT = new URL("./seed.sql", import.meta.url), XLSX_JSON = new URL("./mb52_today.json", import.meta.url);
 const TODAY = process.env.SEED_TODAY || "2026-12-01";
-const PIN = "135790", HQPW = "Test-1234";
+const PIN = process.env.TEST_PIN, HQPW = process.env.TEST_HQPW, OWNERPW = process.env.TEST_OWNERPW;
+if (!/^\d{6}$/.test(PIN || "") || !HQPW || !OWNERPW) { console.error("Set TEST_PIN (6 digits), TEST_HQPW and TEST_OWNERPW"); process.exit(1); }
 let seed = 20261201; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const q = (s, p) => db.query(s, p).then((r) => r.rows);
@@ -17,10 +22,10 @@ const log = (...a) => console.log(...a);
 
 const SKUS = JSON.parse(fs.readFileSync(new URL("./skus.json", import.meta.url)));   // [code, per, per_box, nBranches, avgQty, cost]
 const NDD = [
-  ["NDD Johor", "1501", "Southern", "Azman"], ["NDD Melaka", "1502", "Southern", "Kamal"], ["NDD Shah Alam", "1503", "Central", "Faridah"],
-  ["NDD Semenyih", "1504", "Central", "Faridah"], ["NDD Kelantan", "1505", "East Coast", "Rosli"], ["NDD Terengganu", "1506", "East Coast", "Rosli"],
-  ["NDD Sabah", "1507", "Sabah", "Jaimis"], ["NDD Keningau", "1508", "Sabah", "Jaimis"], ["NDD Kuching", "1509", "Sarawak", "Lee"],
-  ["NDD Miri", "1510", "Sarawak", "Lee"], ["NDD Penang", "1511", "Northern", "Tan"], ["NDD Sibu", "1514", "Sarawak", "Lee"]];
+  ["NDD Johor", "1501", "Southern", "NOM South"], ["NDD Melaka", "1502", "Southern", "NOM South"], ["NDD Shah Alam", "1503", "Central", "NOM Central"],
+  ["NDD Semenyih", "1504", "Central", "NOM Central"], ["NDD Kelantan", "1505", "East Coast", "NOM East Coast"], ["NDD Terengganu", "1506", "East Coast", "NOM East Coast"],
+  ["NDD Sabah", "1507", "Sabah", "NOM Sabah"], ["NDD Keningau", "1508", "Sabah", "NOM Sabah"], ["NDD Kuching", "1509", "Sarawak", "NOM Sarawak"],
+  ["NDD Miri", "1510", "Sarawak", "NOM Sarawak"], ["NDD Penang", "1511", "Northern", "NOM North"], ["NDD Sibu", "1514", "Sarawak", "NOM Sarawak"]];
 const LSH = ["NDD Shah Alam", "NDD Melaka"];
 const FIRST = ["Aisyah", "Hafizah", "Kumar", "Siti", "Ravi", "Nurul", "Faizal", "Mei Ling", "Azlan", "Priya", "Zul", "Amir", "Liyana", "Hakim", "Daniel", "Farah", "Imran", "Suresh", "Wani", "Jason"];
 const per = {}; SKUS.forEach((s) => per[s[0]] = { per: s[1], box: s[2], cost: s[5] });
@@ -61,7 +66,7 @@ const split = (code, v) => { const p = per[code].per; return { ctn: Math.floor(v
 await setup();
 await q(`insert into private.secrets (key, value, expires_at) values ('bootstrap_code', extensions.crypt('SEED', extensions.gen_salt('bf')), now() + interval '1 day')`);
 await setToday(days[0]); await setNow(days[0], "06:30");
-const OWNER = (await rpc("owner_bootstrap", { p_code: "SEED", p_password: "Owner-Test-1" })).token;
+const OWNER = (await rpc("owner_bootstrap", { p_code: "SEED", p_password: OWNERPW })).token;
 await q(`insert into public.skus (code, descr, per, per_box) select x->>0, '', (x->>1)::numeric, (x->>2)::numeric from jsonb_array_elements($1::jsonb) x on conflict (code) do nothing`, [JSON.stringify(SKUS)]);
 await rpc("admin_settings", { p_token: OWNER, p_patch: { title: "MY Warehouse", photo_min: 0, photo_max: 5, tolerance: 2, dcc_enabled: true, dcc_min_skus: 10, dcc_target: { A: 4, B: 2, C: 1 }, dcc_abc: { a: 80, b: 95 } } });
 

@@ -1,3 +1,17 @@
 tests/node_modules
 node_modules
 .DS_Store
+# Data that must never be public: real SAP/MB52 exports and anything built from them, logins, local helpers
+*.xlsx
+*.xls
+*.csv
+*.m4a
+.env
+.env.*
+accounts/
+tools/test-env/seed.sql
+tools/test-env/skus.json
+tools/test-env/mb52_today.json
+tests/zz_*.mjs
+__pycache__/
+*.pyc

@@ -91,17 +91,17 @@ await t("monthly stock take: Admin/Sup/OM open counting for helpers; an LO can't
 
 console.log("HQ accounts");
 await t("shared owner password can only make the first superadmin", async () => {
-  await rejects(rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "fin@nabati.my", p_name: "Fin", p_role: "finance" }), /first superadmin/);
-  const s = await rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "Hafiz@Nabati.my", p_name: "Hafiz", p_role: "superadmin" });
-  assert.ok(s.tempPassword); assert.equal(s.email, "hafiz@nabati.my");
-  await rejects(rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "x@nabati.my", p_name: "X", p_role: "superadmin" }), /superadmin login/);
-  const l = await rpc("hq_login", { p_email: "hafiz@nabati.my", p_password: s.tempPassword }); assert.equal(l.kind, "owner"); assert.equal(l.mustChange, true); SUPER = l.token;
-  await rpc("hq_set_password", { p_token: SUPER, p_old: s.tempPassword, p_new: "Hafiz-pass-1" });
-  assert.equal((await rpc("hq_login", { p_email: "hafiz@nabati.my", p_password: "wrong" })).ok, false);
+  await rejects(rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "fin@example.com", p_name: "Fin", p_role: "finance" }), /first superadmin/);
+  const s = await rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "Super@Example.com", p_name: "Super", p_role: "superadmin" });
+  assert.ok(s.tempPassword); assert.equal(s.email, "super@example.com");
+  await rejects(rpc("hq_user_save", { p_token: OWNER, p_id: null, p_email: "x@example.com", p_name: "X", p_role: "superadmin" }), /superadmin login/);
+  const l = await rpc("hq_login", { p_email: "super@example.com", p_password: s.tempPassword }); assert.equal(l.kind, "owner"); assert.equal(l.mustChange, true); SUPER = l.token;
+  await rpc("hq_set_password", { p_token: SUPER, p_old: s.tempPassword, p_new: "Super-pass-1" });
+  assert.equal((await rpc("hq_login", { p_email: "super@example.com", p_password: "wrong" })).ok, false);
 });
 await t("superadmin adds a finance account; finance gets a finance token; shared login can be switched off", async () => {
-  const f = await rpc("hq_user_save", { p_token: SUPER, p_id: null, p_email: "fin@nabati.my", p_name: "Fin", p_role: "finance" });
-  const l = await rpc("hq_login", { p_email: "fin@nabati.my", p_password: f.tempPassword }); assert.equal(l.kind, "finance");
+  const f = await rpc("hq_user_save", { p_token: SUPER, p_id: null, p_email: "fin@example.com", p_name: "Fin", p_role: "finance" });
+  const l = await rpc("hq_login", { p_email: "fin@example.com", p_password: f.tempPassword }); assert.equal(l.kind, "finance");
   await rejects(rpc("hq_users_list", { p_token: l.token }), /superadmin/);
   assert.equal((await rpc("hq_users_list", { p_token: SUPER })).length, 2);
   await rpc("hq_shared_login", { p_token: SUPER, p_on: false });
