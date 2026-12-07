@@ -775,7 +775,12 @@ begin
          coalesce(t.count_date, (coalesce(t.closed_at, now()) at time zone 'Asia/Kuala_Lumpur')::date), t.kind,
          v.sys_q, v.phys_q, v.var_q, v.var_rm, v.flag
   from private.sku_var(p_take) v;
-  if t.kind = 'daily' then perform private.lsh_batch_sync(p_take); end if;
+  -- never let the batch sync stop a daily count from being logged
+  if t.kind = 'daily' then
+    begin perform private.lsh_batch_sync(p_take);
+    exception when others then raise warning 'lsh_batch_sync %: %', p_take, sqlerrm;
+    end;
+  end if;
 end $$;
 
 ------------------------------------------------------------------ opening / reset per batch
