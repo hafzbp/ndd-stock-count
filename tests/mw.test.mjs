@@ -143,7 +143,8 @@ await t("goods received (damaged line to bad stock), invoices to staging, a truc
   await setNow("2026-12-01T09:00:00+08:00");
   await rejects(rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "", lines: [{ code: "A1", qty: 400 }] } }), /document number/);
   await rejects(rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO800", lines: [{ code: "ZZ", qty: 1 }] } }), /Unknown SKU/);
-  await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO800", lines: [{ code: "A1", qty: 400 }, { code: "B2", qty: 60, area: "bs" }] } });
+  await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO800", lines: [{ code: "A1", qty: 400, batch: "2027-06" }, { code: "B2", qty: 60, area: "bs", batch: "2027-03" }] } });
+  await rejects(rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO899", lines: [{ code: "A1", qty: 4 }] } }), /expiry month/);
   await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "invoice", doc: "INV1", lines: [{ code: "A1", qty: 200 }, { code: "B2", qty: 120 }] } });
   await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "invoice", doc: "INV2", lines: [{ code: "A1", qty: 100 }] } });
   await rejects(rpc("lsh_load", { p_token: I().LOTOK, p_docs: ["NOPE"] }), /Nothing waits/);
@@ -188,7 +189,7 @@ await t("close the day: OM only, PIN again; an entry after close counts for the 
   await rejects(rpc("lsh_close_day", { p_token: I().OMTOK, p_pin: "000000" }), /Wrong PIN/);
   const r = await rpc("lsh_close_day", { p_token: I().OMTOK, p_pin: I().OMPIN }); assert.equal(r.late, false); assert.equal(r.day, "2026-12-01");
   await setNow("2026-12-01T16:30:00+08:00");
-  const a = await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO801", lines: [{ code: "A1", qty: 200 }] } }); assert.equal(a.day, "2026-12-02");
+  const a = await rpc("lsh_add", { p_token: I().LOTOK, p: { type: "receive", doc: "DO801", lines: [{ code: "A1", qty: 200, batch: "2027-08" }] } }); assert.equal(a.day, "2026-12-02");
   await rejects(rpc("lsh_undo", { p_token: I().LOTOK, p_entry: (await q(`select entry_id from public.lsh_moves where doc_no = 'INV2' limit 1`))[0].entry_id }), /10 minutes|closed/);
 });
 await t("evening MB52: compared area by area, staging left out; due in 24 h", async () => {

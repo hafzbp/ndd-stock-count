@@ -560,3 +560,20 @@ html.testenv header{box-shadow:inset 0 3px 0 #b91c1c}
 .wj-inst .wi-act .btn { min-height: 40px; padding: 6px 16px; }
 .wj-inst .wi-act .link { font-size: 13px; }
 .wj-inst .wi-share { display: inline-flex; vertical-align: -3px; margin: 0 2px; color: #0a84ff; }
+/* deliveries: sales report, GIO, batches */
+.wh-sticky{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);margin-top:8px;z-index:5}
+.wh-note.info{background:var(--infobg);color:var(--info)}
+.wh-seg.three{grid-template-columns:repeat(3,1fr)}
+.wh-line.sel{background:var(--chip)}
+.gio-steps{display:flex;gap:4px;margin:0 0 10px;overflow-x:auto}
+.gio-steps span{flex:1;min-width:64px;text-align:center;font-size:12px;font-weight:700;padding:7px 4px;border-radius:9px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.gio-steps span.done{background:var(--okbg);color:var(--ok)}.gio-steps span.on{background:var(--ink);color:var(--card)}
+.gio-batches{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.gio-b{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 8px;border-radius:8px;background:var(--chip);font-size:13px}
+.gio-b.warn{background:var(--warnbg);color:var(--warn)}.gio-b.bad{background:var(--badbg);color:var(--bad)}
+.gio-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--mute);flex:none}
+.gio-radio.on{border:6px solid var(--accent)}
+.wh-batch{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.wh-batch span{color:var(--mute);font-size:13px}
+.wh-batch.need{border:1.5px dashed var(--warn)}.wh-batch.need b{color:var(--warn)}
+.stat.on{outline:2px solid var(--ink);outline-offset:-2px}

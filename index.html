@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="MY Warehouse">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=2.26.0">
+<link rel="stylesheet" href="css/app.css?v=2.27.0">
 </head>
 <body>
 <header>
@@ -37,7 +37,7 @@ window.addEventListener("appinstalled", function () { window.__mwInstall = null;
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(function () { });
 /* New version? Re-download every file first, so the phone never mixes old and new code (GitHub Pages lets browsers cache files ~10 min). */
 (function () {
-  var FILES = ["js/api.js", "js/app.js", "js/config.js", "js/count.js", "js/daily.js", "js/dcc.js", "js/export.js", "js/home.js", "js/hqdash.js", "js/hqreset.js", "js/kpi.js", "js/master.js", "js/mdash.js", "js/signed.js", "js/mres.js", "js/importprev.js", "js/photos.js", "js/pure.js", "js/scan.js", "js/setup.js", "js/state.js", "js/sup.js", "js/today.js", "js/ui.js", "js/i18n.js", "js/wh.js", "js/lsh.js", "js/skuphotos.js", "js/whadmin.js", "css/app.css"], KEY = "ndd2-ver";
+  var FILES = ["js/api.js", "js/app.js", "js/config.js", "js/count.js", "js/daily.js", "js/dcc.js", "js/export.js", "js/gio.js", "js/home.js", "js/hqdash.js", "js/hqreset.js", "js/kpi.js", "js/master.js", "js/mdash.js", "js/signed.js", "js/mres.js", "js/importprev.js", "js/photos.js", "js/pure.js", "js/scan.js", "js/setup.js", "js/state.js", "js/sup.js", "js/today.js", "js/ui.js", "js/i18n.js", "js/wh.js", "js/lsh.js", "js/skuphotos.js", "js/whadmin.js", "css/app.css"], KEY = "ndd2-ver";
   function go() { var s = document.createElement("script"); s.type = "module"; s.src = "js/app.js"; document.body.appendChild(s); }
   fetch("js/config.js?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
     var m = /APP_VERSION = "([^"]+)"/.exec(t), v = m && m[1], old = null; try { old = localStorage.getItem(KEY); } catch (e) { }

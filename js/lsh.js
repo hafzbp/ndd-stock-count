@@ -9,6 +9,7 @@ import { openScanner } from "./scan.js";
 import { t } from "./i18n.js";
 import { has, backRow, WH_ICON } from "./wh.js";
 import { photo, thumb } from "./skuphotos.js";
+import { deliveryCard, renderSales, renderGio, renderReturns, renderTrips, batchPick, expTxt } from "./gio.js";
 export { photo };
 
 function sku(code) { return (S.skuIndex && S.skuIndex[code]) || (S.skus || []).find(function (s) { return s.code === code; }) || { code: code, desc: "" }; }
@@ -43,6 +44,10 @@ export function renderStock(app) {
   if (v === "staging") return renderStaging(app);
   if (v === "inv") return renderInvoice(app);
   if (v === "entries") return renderEntries(app, true);
+  if (v === "sales") return renderSales(app);
+  if (v === "gio") return renderGio(app);
+  if (v === "returns") return renderReturns(app);
+  if (v === "trips") return renderTrips(app);
   if (v === "close" && has(["om"])) return renderClose(app);
   if (v === "approve" && has(["om"])) return renderApprove(app);
   if (v === "diffs" && has(["om"])) return renderDiffs(app);
@@ -56,6 +61,7 @@ export function renderStock(app) {
     el("div", { class: "row", style: "gap:8px;margin-top:8px" }, el("button", { class: "btn", style: "flex:1", text: t("discard"), onclick: function () { w.form = null; store(draftKey(), null); hooks.render(); } }),
       el("button", { class: "btn primary", style: "flex:2", text: t("continueEntry"), onclick: function () { w.form = dr; go("form"); } }))));
   app.append(el("button", { class: "btn primary block big1", onclick: function () { go("pick"); } }, svg('<path d="M12 5v14M5 12h14"/>', 20), t("recordMove")));
+  deliveryCard(app, L, row);
   var late = stg.filter(function (x) { return x.waiting > 0 && Date.now() - new Date(x.firstAt) > 864e5; }).length;
   var list = el("div", { class: "card wh-list", style: "margin-top:12px;padding:0" });
   list.append(row(t("stagingTitle"), stg.length + " inv" + (late ? " · " + late + " > 24 h" : ""), function () { go("staging"); }, late ? "bad" : ""));
@@ -98,7 +104,7 @@ function renderForm(app) {
   var w = S.wh, f = w.form || store(draftKey());
   if (!f) return go("pick");
   w.form = f;
-  app.append(backRow(function () { if (f.step === "lines" && f.type !== "reversal" && f.type !== "redeliver") { f.step = "doc"; saveDraft(); hooks.render(); } else { w.form = null; saveDraft(); go(f.type === "reversal" || f.type === "redeliver" ? "staging" : "pick"); } }, t("t_" + f.type)));
+  app.append(backRow(function () { if (f.fromCn) { w.form = null; saveDraft(); return go("returns"); } if (f.step === "lines" && f.type !== "reversal" && f.type !== "redeliver") { f.step = "doc"; saveDraft(); hooks.render(); } else { w.form = null; saveDraft(); go(f.type === "reversal" || f.type === "redeliver" ? "staging" : "pick"); } }, t("t_" + f.type)));
   if (f.step === "doc") return formDoc(app, f);
   formLines(app, f);
 }
@@ -152,8 +158,10 @@ function formLines(app, f) {
     var r = el("div", { class: "wh-line" }, thumb(l.code),
       el("div", { class: "wh-tx" }, el("b", { text: s.desc || l.code }), el("span", { class: "small muted", text: l.code + (fixed && f.max ? " · " + t("maxOut", { n: fmtCtn(l.code, f.max[l.code]) }) : "") })),
       el("button", { class: "wh-qty" + (l.qty ? "" : " zero"), text: l.qty ? fmtCtn(l.code, l.qty) : "0", onclick: function () { qtySheet(l.code, l.qty, fixed && f.max ? f.max[l.code] : null, function (q) { l.qty = q; saveDraft(); hooks.render(); }); } }));
-    if (!fixed) r.append(el("button", { class: "iconbtn", "aria-label": "Remove", onclick: function () { f.lines.splice(i, 1); saveDraft(); hooks.render(); } }, svg(ICON.close, 18)));
+    if (!fixed && !f.fromCn) r.append(el("button", { class: "iconbtn", "aria-label": "Remove", onclick: function () { f.lines.splice(i, 1); saveDraft(); hooks.render(); } }, svg(ICON.close, 18)));
     list.append(r);
+    if (needBatch(f)) list.append(el("div", { style: "padding:0 14px 10px" }, el("button", { class: "wh-batch" + (l.batch ? "" : " need"), onclick: function () { batchPick(l.code, l.batch, function (b) { l.batch = b; saveDraft(); hooks.render(); }); } },
+      el("span", { text: t("expMonth") }), el("b", { text: l.batch ? expTxt(l.batch) : t("pickExp") }))));
     if (f.type === "receive") list.append(el("label", { class: "wh-toggle" }, el("input", { type: "checkbox", checked: l.area === "bs", onchange: function (e) { l.area = e.target.checked ? "bs" : "gs"; saveDraft(); } }), el("span", { text: t("damaged") })));
     if (f.type === "return") {
       var tg = el("div", { class: "wh-seg" });
@@ -162,19 +170,21 @@ function formLines(app, f) {
     }
   });
   app.append(list);
-  if (!fixed) app.append(el("div", { class: "row", style: "gap:8px;margin-top:10px" },
+  if (!fixed && !f.fromCn) app.append(el("div", { class: "row", style: "gap:8px;margin-top:10px" },
     el("button", { class: "btn", style: "flex:1", onclick: function () { scanAdd(f); } }, svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/>', 18), " " + t("scan")),
     el("button", { class: "btn", style: "flex:1", text: "+ " + t("addSku"), onclick: function () { pickSku(f); } })));
   var note = el("input", { value: f.type === "to_bs" ? "" : f.note, oninput: function () { f.note = note.value; saveDraft(); } });
   if (f.type !== "to_bs") app.append(el("div", { style: "margin-top:10px" }, field(t("noteOpt"), note)));
   var lines = f.lines.filter(function (l) { return l.qty > 0; });
   var tot = lines.reduce(function (a, l) { var c = ctnOf(l.code, l.qty); return a + (c || 0); }, 0);
-  var ok = lines.length && (f.type !== "fail_back" || f.reason) && (f.type !== "reversal" || f.ref);
+  var noExp = needBatch(f) ? lines.filter(function (l) { return !l.batch; }).length : 0;
+  if (noExp) app.append(el("p", { class: "small", style: "color:var(--warn);margin:8px 0 0;font-weight:600", text: t("needExp", { n: noExp }) }));
+  var ok = lines.length && !noExp && (f.type !== "fail_back" || f.reason) && (f.type !== "reversal" || f.ref);
   var btn = el("button", { class: "btn primary block big1", disabled: !ok, text: t("saveEntry") + (lines.length ? " · " + lines.length + " SKU · " + (Math.round(tot * 10) / 10).toLocaleString("en-MY") + " " + t("ctn") : ""), onclick: function () { saveForm(f, btn); } });
   app.append(el("div", { style: "height:12px" }), btn);
 }
 async function saveForm(f, btn) {
-  var lines = f.lines.filter(function (l) { return l.qty > 0; }).map(function (l) { return { code: l.code, qty: l.qty, area: l.area || (f.type === "return" ? "bs" : "gs") }; });
+  var lines = f.lines.filter(function (l) { return l.qty > 0; }).map(function (l) { return { code: l.code, qty: l.qty, area: l.area || (f.type === "return" ? "bs" : "gs"), batch: l.batch || "" }; });
   btn.disabled = true;
   try {
     var r = await rpc("lsh_add", { p_token: S.wh.token, p: { type: f.type, doc: f.doc, ref: f.ref, reason: f.reason, note: f.note, lines: lines } });
@@ -184,6 +194,8 @@ async function saveForm(f, btn) {
     await loadLsh(); go("");
   } catch (e) { btn.disabled = false; msg("Can't save", e.code === "OFFLINE" ? t("offline") : errText(e)); }
 }
+
+function needBatch(f) { return f.type === "receive" || f.type === "return"; }
 
 /* ---------- picking a SKU: scan or search ---------- */
 function addLine(f, code, uom) {
@@ -307,10 +319,10 @@ function renderEntries(app, full) {
     var first = e.lines[0] || {}, more = e.lines.length > 1 ? " +" + (e.lines.length - 1) : "";
     var r = el("div", { class: "wh-line" + (e.status !== "ok" ? " dim" : "") }, thumb(first.code),
       el("div", { class: "wh-tx" }, el("b", { text: t("t_" + e.type) + (e.doc ? " · " + e.doc : "") }),
-        el("span", { class: "small muted", text: hhmm(e.at) + " · " + t("by", { n: e.by }) + " · " + (sku(first.code).desc || first.code) + more + (e.status === "undone" ? " · " + t("undone") : e.status === "pending" ? " · pending" : e.status === "rejected" ? " · rejected" : "") })),
+        el("span", { class: "small muted", text: hhmm(e.at) + " · " + t("by", { n: e.by }) + " · " + (sku(first.code).desc || first.code) + (first.batch ? " · EXP " + expTxt(first.batch) : "") + more + (e.status === "undone" ? " · " + t("undone") : e.status === "pending" ? " · pending" : e.status === "rejected" ? " · rejected" : "") })),
       el("b", { class: "small", text: fmtCtn(first.code, first.qty) }));
     if (full && e.status === "ok" && e.canUndo) r.append(el("button", { class: "btn", style: "padding:6px 10px;min-height:36px", text: t("undo"), onclick: function () { confirmBox(t("undo") + "?", t("t_" + e.type) + " " + (e.doc || ""), t("undo"), function () { act(function () { return rpc("lsh_undo", { p_token: w.token, p_entry: e.entry }); }, t("undone")); }); } }));
-    else if (full && e.status === "ok" && e.type !== "reset" && e.type !== "correction") r.append(el("button", { class: "btn", style: "padding:6px 10px;min-height:36px", text: t("askFix"), onclick: function () { askFix(e); } }));
+    else if (full && e.status === "ok" && e.type !== "reset" && e.type !== "correction" && e.type !== "batch_fix") r.append(el("button", { class: "btn", style: "padding:6px 10px;min-height:36px", text: t("askFix"), onclick: function () { askFix(e); } }));
     box.append(r);
   });
   app.append(box);
@@ -382,7 +394,7 @@ function pinConfirm(title, n, fn) {
     draw();
   });
 }
-function lineTxt(l) { var sign = l.from === "in" ? "+" : l.to === "out" ? "−" : ""; var a = l.from === "in" ? l.to : l.to === "out" ? l.from : l.from + "→" + l.to; return sign + fmtCtn(l.code, l.qty) + " " + (a === "gs" ? t("good") : a === "bs" ? t("bad") : a === "stg" ? t("staging") : a) + " · " + (sku(l.code).desc || l.code); }
+function lineTxt(l) { var sign = l.from === "in" ? "+" : l.to === "out" ? "−" : ""; var a = l.from === "in" ? l.to : l.to === "out" ? l.from : l.from + "→" + l.to; return sign + fmtCtn(l.code, l.qty) + " " + (a === "gs" ? t("good") : a === "bs" ? t("bad") : a === "stg" ? t("staging") : a) + " · " + (sku(l.code).desc || l.code) + (l.batch ? " · EXP " + expTxt(l.batch) : ""); }
 function renderApprove(app) {
   var w = S.wh, L = w.lsh, list = (L.pending || []).filter(function (x) { return !x.mine && !x.byOm; });
   app.append(backRow(function () { go(""); }, t("toApprove")));
@@ -406,6 +418,7 @@ function renderDiffs(app) {
       el("span", { class: "wh-due " + (d.status === "open" ? "bad" : "warn"), text: d.status === "open" ? "open" : t("explained") })),
       el("div", { class: "wh-cmp" }, el("span", {}, t("lsh"), el("b", { text: fmtCtn(d.code, d.lsh) })), el("span", {}, t("sap"), el("b", { text: fmtCtn(d.code, d.sap) })), el("span", {}, t("diff"), el("b", { text: (d.diff > 0 ? "+" : d.diff < 0 ? "−" : "") + fmtCtn(d.code, Math.abs(d.diff)) }))));
     if (d.reason) card.append(el("p", { class: "small", style: "margin:6px 0 0", text: t("rs_" + d.reason) + (d.note ? " · " + d.note : "") + (d.setBy ? " · " + d.setBy : "") }));
+    if (d.reason === "invoiced") { card.append(el("p", { class: "small muted", style: "margin:4px 0 0", text: t("invoicedSub", { n: fmtCtn(d.code, d.expected) }) })); app.append(card); return; }
     var rg = el("div", { class: "wh-reasons", style: "margin-top:8px" });
     ["sap", "lsh_error", "not_recorded", "physical"].forEach(function (r) {
       rg.append(el("button", { class: "big" + (d.reason === r ? " on" : ""), onclick: function () {

@@ -44,7 +44,13 @@ function payload(over) {   // MB52 rows for admin_load_daily / admin_load_mb52: 
   for (const [b, plant] of NDD) {
     plants[b] = [plant];
     const g = (over && over[b]) || stock[b];
-    byBr[b] = Object.entries(g).filter(([, v]) => v > 0).map(([c, v]) => [c, "", v, per[c].cost, "MW00"]);
+    byBr[b] = Object.entries(g).filter(([, v]) => v > 0).flatMap(([c, v]) => {
+      if (!LSH.includes(b)) return [[c, "", v, per[c].cost, "MW00"]];
+      // LSH NDDs: two expiry months per SKU, an older and a newer one
+      const h = [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0), p = per[c].per, a = Math.round(v * 0.4 / p) * p;
+      const m1 = ym(TODAY, 1 + (h % 5)), m2 = ym(TODAY, 7 + (h % 5));
+      return a > 0 && a < v ? [[c, m1, a, per[c].cost, "MW00"], [c, m2, v - a, per[c].cost, "MW00"]] : [[c, m2, v, per[c].cost, "MW00"]];
+    });
     byBrBad[b] = Object.entries(bad[b]).filter(([, v]) => v > 0).map(([c, v]) => [c, "", v, per[c].cost, "BS00"]);
   }
   const goodV = Object.values(byBr).flat().reduce((a, r) => a + r[2] * r[3], 0);
@@ -116,45 +122,78 @@ async function countDaily(b, d, opts = {}) {
   return true;
 }
 
-// ---------- LSH helpers
+// ---------- LSH helpers: goods in with expiry month, SAP sales report → GIO → pick → load → trip result
 const lshTok = {};
+const STORES = ["Kedai Runcit Maju Jaya", "Pasaraya Sri Murni", "Mini Market Bunga Raya", "Kedai Ah Seng", "Pasar Mini Harmoni", "Kedai Runcit Pak Mat", "Hypermart Seri Indah", "Kedai Kopi Wan", "Mart Setia Alam", "Kedai Runcit Cahaya"];
+const LORRY = [["WXA 4821", "3 ton", "Rahman", "Faizal"], ["BMK 2093", "1 ton", "Ah Kow", "Siva"]];
+const ym = (d, k) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + k, 1)); return x.toISOString().slice(0, 7); };
+let invNo = 6711000000;
+function salesRows(b, d, n, used) {
+  const codes = Object.keys(stock[b]).filter((c) => stock[b][c] > per[c].per * 6 && !used.has(c)), rows = [];
+  for (let k = 0; k < n; k++) {
+    const st = pick(STORES), ls = codes.sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 4)).map((c) => ({ code: c, qty: 1 + Math.floor(rnd() * 3), uom: "KAR" }));
+    if (!ls.length) continue;
+    rows.push({ doc: String(++invNo), billType: "ZBE1", branch: b, custCode: "C" + (6400000 + STORES.indexOf(st) * 37), custName: st, channel: pick(["SPS", "IDS", "WHS"]), date: d, lines: ls });
+  }
+  return rows;
+}
 async function lshDay(b, d, isToday) {
   const lo = lshTok[b].lo, om = lshTok[b].om;
   const codes = Object.keys(stock[b]);
   await setNow(d, "08:40");
   const rec = codes.sort(() => rnd() - 0.5).slice(0, 3 + Math.floor(rnd() * 3));
-  const recLines = rec.map((c) => ({ code: c, qty: per[c].per * (10 + Math.floor(rnd() * 40)) }));
+  const recLines = rec.map((c) => ({ code: c, qty: per[c].per * (10 + Math.floor(rnd() * 40)), batch: ym(d, 6 + Math.floor(rnd() * 6)) }));
   if (rnd() < 0.2) recLines[0].area = "bs";
   await rpc("lsh_add", { p_token: lo, p: { type: "receive", doc: "DO" + d.slice(5).replace("-", "") + b.slice(4, 6).toUpperCase() + Math.floor(rnd() * 90 + 10), lines: recLines } });
   recLines.forEach((l) => { if (l.area === "bs") bad[b][l.code] = (bad[b][l.code] || 0) + l.qty; else stock[b][l.code] += l.qty; });
-  const invs = [];
-  for (let k = 0; k < 3 + Math.floor(rnd() * 3); k++) {
-    await setNow(d, `${10 + Math.floor(k / 2)}:${String(10 + k * 9).padStart(2, "0")}`);
-    const doc = "INV" + d.slice(5).replace("-", "") + String(k + 1).padStart(2, "0") + b.slice(4, 5);
-    const ls = codes.filter((c) => stock[b][c] > per[c].per * 4).sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((c) => ({ code: c, qty: per[c].per * (1 + Math.floor(rnd() * 3)) }));
-    if (!ls.length) continue;
-    await rpc("lsh_add", { p_token: lo, p: { type: "invoice", doc, lines: ls } }); ls.forEach((l) => { stock[b][l.code] -= l.qty; }); invs.push({ doc, ls });
+  // the LO uploads SAP's sales report: invoices of the day, sometimes a credit note
+  await setNow(d, "09:30");
+  const rows = salesRows(b, d, 4 + Math.floor(rnd() * 4), new Set());
+  if (rnd() < 0.4 || isToday) { const c = pick(codes); rows.push({ doc: String(++invNo), billType: "ZBE4", branch: b, custCode: "C6400111", custName: pick(STORES), date: d, reason: "KDRTBS : EXPIRED DARI OUTLET", lines: [{ code: c, qty: -per[c].per, uom: "KAR", sloc: "BS00" }] }); }
+  await rpc("lsh_upload_sales", { p_token: lo, p_rows: rows });
+  const sales = rows.filter((r) => r.billType === "ZBE1"), cn = rows.filter((r) => r.billType === "ZBE4");
+  // today: one trip printed and waiting for picking, the rest still waiting for a lorry; a credit note still to come
+  const trips = isToday ? [sales.slice(0, 3)] : [sales.slice(0, Math.ceil(sales.length / 2)), sales.slice(Math.ceil(sales.length / 2))];
+  for (let k = 0; k < trips.length; k++) {
+    const tr = trips[k]; if (!tr.length) continue;
+    const L = LORRY[k % 2];
+    await setNow(d, `${10 + k}:05`);
+    const g = await rpc("lsh_gio_create", { p_token: lo, p: { docs: tr.map((x) => x.doc), vehicle: L[0], lorryType: L[1], driver: L[2], helper: L[3] } });
+    if (rnd() < 0.5) {   // a store asks for a newer batch
+      const gd = await rpc("lsh_gio", { p_token: lo, p_gio: g.id }); const inv = gd.invoices[0], l = inv.lines[0], alt = (gd.batches[l.code] || []).slice(-1)[0];
+      if (alt) await rpc("lsh_gio_batch", { p_token: lo, p_gio: g.id, p_code: l.code, p_doc: inv.doc, p_batch: alt.batch, p_reason: "store" }).catch(() => { });
+    }
+    try { await rpc("lsh_gio_printed", { p_token: lo, p_gio: g.id }); } catch (e) { await rpc("lsh_gio_cancel", { p_token: lo, p_gio: g.id }); continue; }
+    if (isToday) continue;
+    await setNow(d, `${10 + k}:40`); await rpc("lsh_gio_pick", { p_token: lo, p_gio: g.id });
+    tr.forEach((x) => x.lines.forEach((l) => { stock[b][l.code] -= l.qty * per[l.code].per; }));
+    await setNow(d, `${11 + k}:00`); await rpc("lsh_gio_load", { p_token: lo, p_gio: g.id });
+    const res = tr.map((x, i) => ({ doc: x.doc, status: "delivered" }));
+    if (rnd() < 0.4) { res[0].status = "failed"; res[0].reason = pick(["outlet_closed", "refused", "no_time"]); }
+    if (tr.length > 2 && rnd() < 0.3) { res[1].status = "partial"; res[1].reason = "wrong_item"; res[1].lines = [{ code: tr[1].lines[0].code, qty: per[tr[1].lines[0].code].per }]; }
+    const km0 = 20000 + Math.floor(rnd() * 5000);
+    await setNow(d, `${15 + k}:10`); await rpc("lsh_gio_back", { p_token: lo, p_gio: g.id, p: { kmStart: km0, kmEnd: km0 + 30 + Math.floor(rnd() * 90), results: res } });
+    for (const r of res.filter((x) => x.status !== "delivered")) {   // Sales Admin reverses in SAP; the goods go back to good stock
+      const x = tr.find((y) => y.doc === r.doc), ls = r.status === "failed" ? x.lines.map((l) => ({ code: l.code, qty: l.qty * per[l.code].per })) : r.lines;
+      await setNow(d, `${15 + k}:40`); await rpc("lsh_add", { p_token: lo, p: { type: "reversal", doc: r.doc, ref: "REV" + Math.floor(rnd() * 9000 + 1000), lines: ls } });
+      ls.forEach((l) => { stock[b][l.code] += l.qty; });
+    }
   }
-  await setNow(d, "12:30");
-  const loadNow = invs.slice(0, isToday ? 1 : invs.length - (rnd() < 0.3 ? 1 : 0));
-  if (loadNow.length) await rpc("lsh_load", { p_token: lo, p_docs: loadNow.map((x) => x.doc) });
-  if (!isToday && loadNow.length && rnd() < 0.4) {          // a failed delivery comes back
-    await setNow(d, "14:20"); const inv = loadNow[0], l = inv.ls[0];
-    await rpc("lsh_add", { p_token: lo, p: { type: "fail_back", doc: inv.doc, reason: pick(["outlet_closed", "refused", "no_time"]), lines: [{ code: l.code, qty: l.qty }] } });
-    await rpc("lsh_add", { p_token: lo, p: { type: "reversal", doc: inv.doc, ref: "REV" + Math.floor(rnd() * 9000 + 1000), lines: [{ code: l.code, qty: l.qty }] } });
-    stock[b][l.code] += l.qty;
+  if (!isToday) for (const c of cn) {   // the credit note's goods arrive
+    await setNow(d, "16:00"); await rpc("lsh_add", { p_token: lo, p: { type: "return", doc: c.doc, lines: [{ code: c.lines[0].code, qty: per[c.lines[0].code].per, area: "bs", batch: ym(d, -1) }] } });
+    bad[b][c.lines[0].code] = (bad[b][c.lines[0].code] || 0) + per[c.lines[0].code].per;
   }
   if (!isToday && rnd() < 0.3) {                            // something got crushed
     await setNow(d, "14:45"); const c = pick(codes.filter((x) => stock[b][x] > per[x].per)); const qn = per[c].per;
     await rpc("lsh_add", { p_token: lo, p: { type: "to_bs", note: "Crushed during loading", lines: [{ code: c, qty: qn }] } }); stock[b][c] -= qn; bad[b][c] = (bad[b][c] || 0) + qn;
   }
   if (rnd() < 0.35 || isToday) {                            // LO asks for a correction
-    await setNow(d, "15:05"); const c = rec[0];
+    await setNow(d, "16:05"); const c = rec[0];
     const cr = await rpc("lsh_correct", { p_token: lo, p: { reason: "Typed 1 carton too many on the DO", lines: [{ code: c, qty: -per[c].per, area: "gs" }] } });
-    if (!isToday) { await setNow(d, "15:30"); await rpc("lsh_decide", { p_token: om, p_entry: cr.entry, p_ok: true }); stock[b][c] -= per[c].per; }
+    if (!isToday) { await setNow(d, "16:30"); await rpc("lsh_decide", { p_token: om, p_entry: cr.entry, p_ok: true }); stock[b][c] -= per[c].per; }
   }
   if (isToday) return;
-  if (rnd() < 0.85) { await setNow(d, "15:" + (40 + Math.floor(rnd() * 15))); await rpc("lsh_close_day", { p_token: om, p_pin: PIN }); }
+  if (rnd() < 0.85) { await setNow(d, "20:" + (30 + Math.floor(rnd() * 25))); await rpc("lsh_close_day", { p_token: om, p_pin: PIN }); }
 }
 
 // ---------- day by day

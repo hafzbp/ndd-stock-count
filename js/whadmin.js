@@ -2,7 +2,9 @@
    PINs, LSH on/off) and HQ accounts (superadmin). */
 import { S, hooks } from "./state.js";
 import { rpc } from "./api.js";
-import { el, msg, toast, errText, openModal, closeModal, confirmBox } from "./ui.js";
+import { el, msg, toast, errText, openModal, closeModal, confirmBox, saveBlob } from "./ui.js";
+import { readSales, printDocs } from "./gio.js";
+import { xlsxLib } from "./export.js";
 
 var ROLES = [["lo", "Logistic Officer"], ["admin", "Warehouse Admin"], ["sup", "Supervisor"], ["om", "Ops Manager"]];
 var REASONS = [["sap", "SAP late or wrong"], ["lsh_error", "LSH input error"], ["not_recorded", "Not recorded in LSH"], ["physical", "Missing or extra (count confirms)"]];
@@ -52,7 +54,7 @@ export function renderHqStock(app) {
   var top = el("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px" });
   var sel = el("select", { "aria-label": "Warehouse", style: "max-width:280px", onchange: function () { h.stBr = sel.value; h.recon = null; hooks.render(); } }, on.map(function (x) { return el("option", { value: x.branch, text: x.branch, selected: x.branch === br }); }));
   top.append(sel);
-  [["recon", "LSH vs SAP"], ["staging", "Staging and deliveries"], ["opening", "Opening and reset"]].forEach(function (v) { top.append(el("button", { class: "btn" + (view === v[0] ? " primary" : ""), text: v[1], onclick: function () { h.stView = v[0]; hooks.render(); } })); });
+  [["recon", "LSH vs SAP"], ["staging", "Staging"], ["trips", "Deliveries"], ["aging", "Aging (expiry)"], ["opening", "Opening and reset"]].forEach(function (v) { top.append(el("button", { class: "btn" + (view === v[0] ? " primary" : ""), text: v[1], onclick: function () { h.stView = v[0]; hooks.render(); } })); });
   top.append(el("button", { class: "btn", text: "Refresh", onclick: function () { h.lsh = null; h.recon = null; hooks.render(); } }));
   app.append(top);
   var stats = el("div", { class: "stats" });
@@ -64,6 +66,8 @@ export function renderHqStock(app) {
   if (!b.started) app.append(el("div", { class: "banner warn", text: "No opening stock yet for " + br + ". Set it in “Opening and reset” before the first day." }));
   if (view === "staging") return stagingView(app, on);
   if (view === "opening") return openingView(app, b, L);
+  if (view === "aging") return agingView(app, br, on);
+  if (view === "trips") return tripsView(app, br);
   reconView(app, br);
 }
 function reconView(app, br) {
@@ -90,7 +94,7 @@ function reconView(app, br) {
       el("td", { text: r.area === "gs" ? "Good" : "Bad" }), el("td", { class: "num", text: ctn(r.code, r.lsh) }), el("td", { class: "num", text: ctn(r.code, r.sap) }),
       el("td", { class: "num", style: "font-weight:800", text: r.diff ? signed(r.code, r.diff) : "0" }),
       el("td", { class: "num small", text: dc ? ctn(r.code, dc.count) + (dc.diff ? " (" + signed(r.code, dc.diff) + " vs LSH)" : " ✓") : "–" }),
-      el("td", {}, r.status === "match" ? pill("Match", "ok") : r.reason ? el("span", {}, pill((REASONS.find(function (x) { return x[0] === r.reason; }) || [])[1] || r.reason, "warn"), el("div", { class: "small muted", text: (r.note || "") + (r.setBy ? " · " + r.setBy : "") })) : pill("Open" + (r.dueAt ? " · due " + hhmm(r.dueAt) : ""), "bad")),
+      el("td", {}, r.status === "match" ? pill("Match", "ok") : r.reason ? el("span", {}, pill((REASONS.concat([["invoiced", "Invoiced in SAP, not picked yet"]]).find(function (x) { return x[0] === r.reason; }) || [])[1] || r.reason, r.reason === "invoiced" ? "info" : "warn"), el("div", { class: "small muted", text: (r.note || "") + (r.setBy ? " · " + r.setBy : "") })) : pill("Open" + (r.dueAt ? " · due " + hhmm(r.dueAt) : ""), "bad")),
       el("td", {}, r.status === "match" ? null : el("button", { class: "btn", style: "min-height:34px;padding:4px 10px", text: "Reason", onclick: function () { reasonSheet(R, r); } })));
     body.append(tr);
   });
@@ -331,5 +335,99 @@ function accountSheet(u, first) {
             else toast("Saved");
           } catch (ex) { err.textContent = errText(ex); }
         } })));
+  });
+}
+
+/* ---------- aging by expiry month (batch) ---------- */
+var BUCKETS = [["exp", "Expired", function (m) { return m != null && m < 0; }], ["m1", "0–1 month", function (m) { return m != null && m >= 0 && m <= 1; }],
+  ["m3", "2–3 months", function (m) { return m >= 2 && m <= 3; }], ["m6", "4–6 months", function (m) { return m >= 4 && m <= 6; }], ["m7", "Over 6 months", function (m) { return m > 6; }], ["na", "No batch", function (m) { return m == null; }]];
+function bucketOf(m) { for (var i = 0; i < BUCKETS.length; i++) if (BUCKETS[i][2](m)) return BUCKETS[i]; return BUCKETS[5]; }
+function expTx(b) { var m = /^(\d{4})-(\d{2})/.exec(b || ""); return m ? m[2] + "/" + m[1] : "–"; }
+function rm(x) { return "RM " + Number(x || 0).toLocaleString("en-MY", { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
+function agingView(app, br, on) {
+  var h = H(), A = h.aging;
+  if (!A || A.branch !== br) { app.append(el("p", { class: "muted", text: "Loading…" })); load("aging", function () { return rpc("admin_lsh_aging", { p_token: tok(), p_branch: br }); }); return; }
+  if (A.error) { app.append(el("div", { class: "card", text: A.error })); return; }
+  app.append(el("p", { class: "small muted", text: "Stock in LSH now, per batch (expiry month). Good, staging and bad stock. Value at the last MB52 unit cost. Months left counted from this month." }));
+  var area = h.agArea || "all", f = h.agF || "all", rows = (A.rows || []).filter(function (r) { return area === "all" || r.area === area; });
+  var sum = {}; BUCKETS.forEach(function (b) { sum[b[0]] = { c: 0, v: 0 }; });
+  rows.forEach(function (r) { var b = bucketOf(r.monthsLeft)[0], c = r.per ? r.qty / r.per : 0; sum[b].c += c; sum[b].v += Number(r.value) || 0; });
+  var stats = el("div", { class: "stats" });
+  BUCKETS.forEach(function (b) { if (b[0] === "na" && !sum.na.c && !sum.na.v) return;
+    stats.append(el("button", { class: "stat" + (f === b[0] ? " on" : ""), style: "cursor:pointer;text-align:left", onclick: function () { h.agF = f === b[0] ? "all" : b[0]; hooks.render(); } },
+      el("b", { text: rm(sum[b[0]].v) }), el("span", { text: b[1] + " · " + (sum[b[0]].c && sum[b[0]].c < 10 ? sum[b[0]].c.toFixed(1) : Math.round(sum[b[0]].c).toLocaleString("en-MY")) + " ctn" }))); });
+  app.append(stats);
+  var top = el("div", { class: "row", style: "gap:6px;margin:6px 0;flex-wrap:wrap" });
+  [["all", "All areas"], ["gs", "Good"], ["stg", "Staging"], ["bs", "Bad"]].forEach(function (c) { top.append(el("button", { class: "btn" + (area === c[0] ? " primary" : ""), style: "min-height:34px;padding:4px 12px", text: c[1], onclick: function () { h.agArea = c[0]; hooks.render(); } })); });
+  top.append(el("button", { class: "btn", style: "min-height:34px;padding:4px 12px;margin-left:auto", text: "Excel · all LSH NDD", onclick: function () { agingXlsx(on); } }));
+  app.append(top);
+  var list = rows.filter(function (r) { return f === "all" || bucketOf(r.monthsLeft)[0] === f; });
+  var tb = el("table", { class: "tbl" });
+  tb.append(el("thead", {}, el("tr", {}, ["SKU", "Batch (exp)", "Months left", "Area", "Qty", "Value"].map(function (x) { return el("th", { text: x }); }))));
+  var body = el("tbody");
+  list.forEach(function (r) {
+    var b = bucketOf(r.monthsLeft);
+    body.append(el("tr", {}, el("td", {}, el("b", { text: r.descr || r.code }), el("div", { class: "small muted", text: r.code })), el("td", { class: "num", style: "font-weight:700", text: expTx(r.batch) }),
+      el("td", {}, pill(r.monthsLeft == null ? "No batch" : r.monthsLeft < 0 ? "Expired" : r.monthsLeft + " mo", b[0] === "exp" || b[0] === "m1" ? "bad" : b[0] === "m3" ? "warn" : "")),
+      el("td", { text: r.area === "gs" ? "Good" : r.area === "bs" ? "Bad" : "Staging" }), el("td", { class: "num", text: ctn(r.code, r.qty) }), el("td", { class: "num", text: rm(r.value) })));
+  });
+  if (!list.length) body.append(el("tr", {}, el("td", { colspan: "6", class: "muted", text: "Nothing here." })));
+  tb.append(body); app.append(el("div", { class: "card", style: "overflow-x:auto;padding:0" }, tb));
+}
+async function agingXlsx(on) {
+  try {
+    var res = await Promise.all(on.map(function (b) { return rpc("admin_lsh_aging", { p_token: tok(), p_branch: b.branch }); }).concat([xlsxLib()]));
+    var X = window.XLSX, aoa = [["NDD", "SKU", "Description", "Batch (expiry month)", "Months left", "Bucket", "Area", "Qty (pcs)", "Qty (ctn)", "Value (RM)"]];
+    res.slice(0, on.length).forEach(function (A) { (A.rows || []).forEach(function (r) {
+      aoa.push([A.branch, r.code, r.descr || "", r.batch || "", r.monthsLeft == null ? "" : r.monthsLeft, bucketOf(r.monthsLeft)[1], r.area === "gs" ? "Good" : r.area === "bs" ? "Bad" : "Staging", Number(r.qty), r.per ? Math.round(r.qty / r.per * 100) / 100 : "", Number(r.value) || 0]);
+    }); });
+    var wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [16, 10, 36, 12, 10, 14, 9, 11, 10, 12].map(function (w) { return { wch: w }; }); ws["!autofilter"] = { ref: "A1:J" + aoa.length };
+    X.utils.book_append_sheet(wb, ws, "Aging");
+    saveBlob(new Blob([X.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "LSH_Aging_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+  } catch (e) { msg("Can't export", errText(e)); }
+}
+
+/* ---------- deliveries: trips of a month, sales report upload for all LSH warehouses ---------- */
+function tripsView(app, br) {
+  var h = H(), mo = h.trMonth || new Date().toISOString().slice(0, 7), T = h.trips;
+  var inp = el("input", { type: "file", accept: ".xlsx,.xls", style: "display:none", onchange: function () { if (inp.files[0]) hqUpload(inp.files[0]); inp.value = ""; } });
+  var m = el("input", { type: "month", value: mo, "aria-label": "Month", style: "max-width:180px", onchange: function () { h.trMonth = m.value; h.trips = null; hooks.render(); } });
+  app.append(inp, el("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0" }, el("b", { text: "Month" }), m,
+    el("button", { class: "btn", style: "margin-left:auto", text: "Upload SAP sales report (all LSH NDD)", onclick: function () { inp.click(); } })));
+  if (!T || T.branch !== br || String(T.month).slice(0, 7) !== mo) { app.append(el("p", { class: "muted", text: "Loading…" })); load("trips", function () { return rpc("admin_lsh_trips", { p_token: tok(), p_branch: br, p_month: mo + "-01" }); }); return; }
+  if (T.error) { app.append(el("div", { class: "card", text: T.error })); return; }
+  var tr = T.trips || [], inv = 0, und = 0, part = 0, km = 0, ctnT = 0, back = tr.filter(function (x) { return x.status === "back"; });
+  back.forEach(function (x) { inv += x.invoices; und += x.undelivered; part += x.partial; ctnT += Number(x.ctn) || 0; if (x.kmEnd != null && x.kmStart != null) km += x.kmEnd - x.kmStart; });
+  var stats = el("div", { class: "stats" });
+  [[tr.length, "Trips (GIO)"], [inv, "Invoices delivered or tried"], [inv ? Math.round((inv - und) / inv * 100) + "%" : "–", "Success rate"], [part, "Part returns"], [km.toLocaleString("en-MY"), "KM"], [Math.round(ctnT).toLocaleString("en-MY"), "Cartons"]]
+    .forEach(function (x) { stats.append(el("div", { class: "stat" }, el("b", { text: String(x[0]) }), el("span", { text: x[1] }))); });
+  app.append(stats, el("p", { class: "small muted", text: "Success rate = invoices not failed ÷ invoices on trips that came back. A part return counts as delivered here and is shown apart." }));
+  var tb = el("table", { class: "tbl" });
+  tb.append(el("thead", {}, el("tr", {}, ["Date", "GIO / IR", "Lorry", "Driver", "Outlets", "Invoices", "Failed", "Part", "Success", "KM", "Ctn", ""].map(function (x) { return el("th", { text: x }); }))));
+  var body = el("tbody");
+  tr.forEach(function (x) {
+    var k = x.kmEnd != null && x.kmStart != null ? x.kmEnd - x.kmStart : null, done = x.status === "back";
+    body.append(el("tr", {}, el("td", { text: String(x.day).slice(8, 10) + "/" + String(x.day).slice(5, 7) }), el("td", { style: "font-weight:700", text: x.docNo }), el("td", { text: x.vehicle + (x.lorryType ? " · " + x.lorryType : "") }), el("td", { text: x.driver }),
+      el("td", { class: "num", text: String(x.outlets) }), el("td", { class: "num", text: String(x.invoices) }), el("td", { class: "num", text: done ? String(x.undelivered) : "" }), el("td", { class: "num", text: done ? String(x.partial) : "" }),
+      el("td", {}, done ? pill(Math.round((x.invoices - x.undelivered) / x.invoices * 100) + "%", x.undelivered ? "warn" : "ok") : pill(x.status === "loaded" ? "On the road" : x.status === "picked" ? "Picked" : "Preview", "")),
+      el("td", { class: "num", text: k == null ? "" : String(k) }), el("td", { class: "num", text: String(Math.round(Number(x.ctn) || 0)) }),
+      el("td", {}, el("button", { class: "btn", style: "min-height:32px;padding:3px 10px", text: "GIO + IR", onclick: function () { rpc("admin_lsh_gio", { p_token: tok(), p_gio: x.id }).then(printDocs, function (e) { msg("Can't load", errText(e)); }); } }))));
+  });
+  if (!tr.length) body.append(el("tr", {}, el("td", { colspan: "12", class: "muted", text: "No trip this month." })));
+  tb.append(body); app.append(el("div", { class: "card", style: "overflow-x:auto;padding:0" }, tb));
+}
+async function hqUpload(file) {
+  var R;
+  try { R = await readSales(file); } catch (e) { msg("Sales report", errText(e)); return; }
+  var on = ((H().lsh && H().lsh.branches) || []).filter(function (b) { return b.lsh; }).map(function (b) { return b.branch; });
+  var lines = on.map(function (b) { var p = R.per[b]; return p ? b + ": " + p.sale + " invoices, " + p.ret + " credit notes" + (p.cancel ? ", " + p.cancel + " cancelled" : "") : b + ": none in this file"; });
+  confirmBox("Upload sales report", lines.join("\n") + "\nOther NDDs in the file are skipped (LSH is not on there).", "Upload", async function () {
+    try {
+      var rows = R.rows.filter(function (r) { return on.indexOf(r.branch) >= 0; });
+      var res = await rpc("admin_upload_sales", { p_token: tok(), p_rows: rows });
+      msg("Uploaded", on.map(function (b) { var x = res[b]; return x ? b + ": " + x.new + " new, " + x.returns + " credit notes, " + x.old + " already in" + (x.cancelled ? ", " + x.cancelled + " cancelled" : "") : b + ": nothing"; }).join("\n"));
+      H().lsh = null; hooks.render();
+    } catch (e) { msg("Can't upload", errText(e)); }
   });
 }
