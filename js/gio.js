@@ -123,7 +123,11 @@ async function upload(file) {
   confirmBox(t("uploadSales"), t("salesSum", { b: mine, s: p.sale, r: p.ret, c: p.cancel }) + (others ? "\n" + t("salesOthers", { n: others }) : ""), t("upload"), async function () {
     var r = await call(function () { return rpc("lsh_upload_sales", { p_token: S.wh.token, p_rows: rows }); });
     var x = r[mine] || {};
-    msg(t("uploaded"), t("salesDone", { n: x.new || 0, r: x.returns || 0, o: x.old || 0, c: x.cancelled || 0 }));
+    var extra = [];
+    if ((x.offGio || []).length) extra.push(t("salesOffGio", { d: x.offGio.join(", ") }));
+    if ((x.cancelledLate || []).length) extra.push(t("salesCancelLate", { d: x.cancelledLate.join(", ") }));
+    if ((x.noPack || []).length) extra.push(t("salesNoPack", { d: x.noPack.join("; ") }));
+    msg(t("uploaded"), [t("salesDone", { n: x.new || 0, r: x.returns || 0, o: x.old || 0, c: x.cancelled || 0 })].concat(extra).join("\n\n"));
     S.wh.sales = null; await loadLsh(); hooks.render();
   });
 }

@@ -162,6 +162,22 @@ await t("credit note: received with its batch into bad stock; the list empties",
   assert.equal((await rpc("lsh_sales", { p_token: LO })).returns.length, 0);
   assert.equal((await bal())["B2|2026-12|bs"], 6);
 });
+await t("SAP cancels an invoice that is on a GIO not picked yet → off the GIO (GIO cancelled when empty)", async () => {
+  await rpc("lsh_upload_sales", { p_token: LO, p_rows: [row("INV20", [{ code: "A1", qty: 1, uom: "KAR" }])] });
+  const g = await rpc("lsh_gio_create", { p_token: LO, p: { docs: ["INV20"], vehicle: "W3", driver: "Ali" } });
+  const r = await rpc("lsh_upload_sales", { p_token: LO, p_rows: [row("INV20", [{ code: "A1", qty: 1, uom: "KAR" }], { cancel: "9000020" })] });
+  assert.deepEqual(r[BR].offGio, ["INV20"]);
+  const [x] = await q(`select (select status from public.lsh_invoices where doc_no = 'INV20') i, (select status from public.lsh_gios where id = $1) g`, [g.id]);
+  assert.equal(x.i, "cancelled"); assert.equal(x.g, "cancelled");
+});
+await t("a carton line of a SKU without pack size: invoice left out and named; a PC line teaches the pack size", async () => {
+  const r = await rpc("lsh_upload_sales", { p_token: LO, p_rows: [row("INV21", [{ code: "N1", desc: "New", qty: 2, uom: "KAR", ctnQty: 2 }]), row("INV22", [{ code: "N2", desc: "New 2", qty: 120, uom: "PC", ctnQty: 2 }]),
+    row("INV23", [{ code: "N2", qty: 3, uom: "KAR", ctnQty: 3 }])] });
+  assert.deepEqual(r[BR].noPack, ["INV21: N1"]); assert.equal(r[BR].new, 2);
+  assert.equal((await q(`select per::int p from public.skus where code = 'N2'`))[0].p, 60);
+  assert.equal((await q(`select qty::int q from public.lsh_invoice_lines where doc_no = 'INV23'`))[0].q, 180);
+  assert.equal((await rpc("lsh_sales", { p_token: LO })).waiting.some((x) => x.doc === "INV21"), false);
+});
 await t("monthly trips: outlets, failed and part deliveries, KM", async () => {
   await rejects(rpc("admin_lsh_trips", { p_token: "nope", p_branch: BR, p_month: "2026-12-01" }), /./);
   const r = await rpc("admin_lsh_trips", { p_token: OWNER, p_branch: BR, p_month: "2026-12-15" });

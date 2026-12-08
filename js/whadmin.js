@@ -426,7 +426,10 @@ async function hqUpload(file) {
     try {
       var rows = R.rows.filter(function (r) { return on.indexOf(r.branch) >= 0; });
       var res = await rpc("admin_upload_sales", { p_token: tok(), p_rows: rows });
-      msg("Uploaded", on.map(function (b) { var x = res[b]; return x ? b + ": " + x.new + " new, " + x.returns + " credit notes, " + x.old + " already in" + (x.cancelled ? ", " + x.cancelled + " cancelled" : "") : b + ": nothing"; }).join("\n"));
+      msg("Uploaded", on.map(function (b) { var x = res[b]; return x ? b + ": " + x.new + " new, " + x.returns + " credit notes, " + x.old + " already in" + (x.cancelled ? ", " + x.cancelled + " cancelled" : "") +
+        ((x.offGio || []).length ? "\n  Cancelled in SAP, taken off its GIO: " + x.offGio.join(", ") : "") +
+        ((x.cancelledLate || []).length ? "\n  Cancelled in SAP but already picked, check with the warehouse: " + x.cancelledLate.join(", ") : "") +
+        ((x.noPack || []).length ? "\n  Not taken in, SKU has no pack size (fill it in, then upload again): " + x.noPack.join("; ") : "") : b + ": nothing"; }).join("\n"));
       H().lsh = null; hooks.render();
     } catch (e) { msg("Can't upload", errText(e)); }
   });
