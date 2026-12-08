@@ -20,3 +20,4 @@ tools/test-env/practice_sales.json
 tools/test-env/sku_desc.json
 !assets/test/practice-sales-report.xlsx
 tools/test-env/seed_save.sql
+tools/test-env/seed-data.sql
