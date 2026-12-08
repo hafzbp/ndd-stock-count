@@ -230,3 +230,18 @@ do $$ declare f text; begin
     execute format('grant execute on function public.%s to anon, authenticated', f);
   end loop;
 end $$;
+
+------------------------------------------------------------------ 5. tidy access (from the 8 Dec audit): nothing here was reachable, now it isn't granted either
+revoke all on table public.daily_stop, public.holidays, public.late_saves, public.signed_copies, public.take_results from anon, authenticated;
+do $$ declare f record; begin
+  -- helper functions in private were executable by the public role (not reachable: anon has no use of schema private)
+  for f in select p.oid::regprocedure s from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'private' and has_function_privilege('anon', p.oid, 'execute') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.s);
+  end loop;
+  -- the http extension is only used by the owner to load migrations
+  for f in select p.oid::regprocedure s from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'extensions' and p.proname like 'http%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.s);
+  end loop;
+end $$;

@@ -1,5 +1,5 @@
 /* Warehouse condition photos: taken with the phone camera (no gallery), stamped with date, time, GPS and address
-   (OpenStreetMap), shrunk to ~1600 px JPEG, stored privately in Supabase Storage through the "photos" edge function
+   (OpenStreetMap), shrunk to ~1280 px JPEG (about 150–200 KB, so the free plan's 1 GB lasts longer), stored privately in Supabase Storage through the "photos" edge function
    (which checks the plant-code/password token). */
 import { S, tokenFor, backup } from "./state.js";
 import { fn } from "./api.js";
@@ -65,12 +65,12 @@ function shrink(file, lines) {
   return new Promise(function (ok, no) {
     var url = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
-      var max = 1600, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
+      var max = 1280, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
       var c = document.createElement("canvas"); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       if (lines) stamp(c, lines);
       URL.revokeObjectURL(url);
-      ok(c.toDataURL("image/jpeg", 0.72));
+      ok(c.toDataURL("image/jpeg", 0.68));
     };
     img.onerror = function () { URL.revokeObjectURL(url); no(new Error("Can't read this photo")); };
     img.src = url;

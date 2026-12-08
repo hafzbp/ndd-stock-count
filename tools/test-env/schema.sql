@@ -6528,6 +6528,21 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
+------------------------------------------------------------------ 5. tidy access (from the 8 Dec audit): nothing here was reachable, now it isn't granted either
+revoke all on table test.daily_stop, test.holidays, test.late_saves, test.signed_copies, test.take_results from anon, authenticated;
+do $$ declare f record; begin
+  -- helper functions in private were executable by the public role (not reachable: anon has no use of schema test_private)
+  for f in select p.oid::regprocedure s from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'private' and has_function_privilege('anon', p.oid, 'execute') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.s);
+  end loop;
+  -- the http extension is only used by the owner to load migrations
+  for f in select p.oid::regprocedure s from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'extensions' and p.proname like 'http%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.s);
+  end loop;
+end $$;
+
 grant all on all tables in schema test to service_role;
 grant all on all sequences in schema test to service_role;
 insert into test.settings (key, value) values ('env', '"test"') on conflict (key) do update set value = excluded.value;
