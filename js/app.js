@@ -1,6 +1,6 @@
 /* App shell: start-up, header, tabs, admin/owner login, sync loop, in-app browser screen. */
-import { S, hooks, loadLocal, saveTokens, sync, flush, syncPill, cur, isAdmin, isOwner, anyDirty, backup, tabGuard, store } from "./state.js";
-import { rpc } from "./api.js";
+import { S, hooks, loadLocal, saveTokens, sync, flush, syncPill, cur, isAdmin, isOwner, anyDirty, backup, tabGuard, store, allTokens } from "./state.js";
+import { rpc, fn } from "./api.js";
 import { TEST } from "./config.js";
 import { $, el, pill, msg, openModal, closeModal, errText, labelTables, confirmBox, toast } from "./ui.js";
 import { renderCount, withPin, loadMaster, loadBranch, roleName, kindShort } from "./count.js";
@@ -261,7 +261,29 @@ async function tick() {
   } finally { syncing = false; }
 }
 
+/* TEST environment: the red bar also has "Reset test data" and a practice sales report to upload */
+function testBar() {
+  var bar = document.querySelector(".testbar"); if (!bar || bar.querySelector("button")) return;
+  var st = "margin-left:10px;font:600 12px system-ui,sans-serif;padding:2px 10px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer;text-decoration:none";
+  bar.append(el("button", { type: "button", style: st, text: "Reset test data", onclick: resetTest }),
+    el("a", { href: "assets/test/practice-sales-report.xlsx", download: "practice-sales-report.xlsx", style: st, text: "Practice sales report" }));
+}
+function resetTest() {
+  var tok = (S.wh && S.wh.token) || allTokens()[0];
+  if (!tok) { msg("Reset test data", "Log in with any test account first (warehouse or HQ), then press Reset."); return; }
+  confirmBox("Reset test data", "All test data goes back to the start, dated today: today's invoices wait for a lorry again, GIOs, counts and stock as at the start. Everyone using the test environment is signed out.", "Reset", async function () {
+    toast("Resetting test data…");
+    try { await fn("reset", { token: tok }); }
+    catch (e) { msg("Can't reset", errText(e)); return; }
+    // this device forgets its test logins and drafts (keys of the test env start with "test:"; the store adds it)
+    var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("test:") === 0) ks.push(k.slice(5)); }
+    ks.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
+    location.reload();
+  });
+}
+
 async function init() {
+  if (TEST) testBar();
   $("#lockBtn").addEventListener("click", onLockBtn);
   if (/[?&](api|env)=/.test(location.search)) $("#dashBtn").href = "dashboard/" + location.search;
   $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal" && !e.target.classList.contains("lock")) closeModal(); });

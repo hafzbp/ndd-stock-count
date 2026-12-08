@@ -15,3 +15,8 @@ tools/test-env/mb52_today.json
 tests/zz_*.mjs
 __pycache__/
 *.pyc
+tools/test-env/skus_master.json
+tools/test-env/practice_sales.json
+tools/test-env/sku_desc.json
+!assets/test/practice-sales-report.xlsx
+tools/test-env/seed_save.sql
