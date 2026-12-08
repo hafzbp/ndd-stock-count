@@ -67,7 +67,7 @@ begin
   -- GIO / IR numbers carry their date: follow the move
   update test.lsh_gios set doc_no = '~' || regexp_replace(doc_no, '/\d{8}/', '/' || to_char(day, 'DDMMYYYY') || '/') where doc_no ~ '/\d{8}/';
   update test.lsh_gios set doc_no = substr(doc_no, 2) where doc_no like '~%';
-  update test.lsh_moves m set note = g.doc_no from test.lsh_gios g where m.gio_id = g.id and m.note ~ '^[A-Z]+/\d{8}/\d{3}$';
+  update test.lsh_moves m set note = g.doc_no from test.lsh_gios g where m.gio_id = g.id and m.note ~ '^(\d{4}/)?[A-Z]+/\d{8}/\d{3}$';
   -- serial ids continue after the restored rows
   for c in select table_name t, column_name col from information_schema.columns where table_schema = 'test' and column_default like 'nextval%' loop
     execute format('select setval(pg_get_serial_sequence(%L, %L), coalesce((select max(%I) from test.%I), 1))', 'test.' || c.t, c.col, c.col, c.t);

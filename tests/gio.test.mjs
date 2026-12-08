@@ -71,11 +71,11 @@ await t("upload: invoices wait for routing, credit notes wait to be received; ot
 });
 
 console.log("GIO");
-await t("create: lorry and driver needed; number SA/DDMMYYYY/001; pick list FEFO; a SKU without stock is short", async () => {
+await t("create: lorry and driver needed; number 1503/SA/DDMMYYYY/001 (plant first); pick list FEFO; a SKU without stock is short", async () => {
   await rejects(rpc("lsh_gio_create", { p_token: LO, p: { docs: ["INV1"], driver: "Ali" } }), /lorry number/);
   await rejects(rpc("lsh_gio_create", { p_token: LO, p: { docs: ["INV3"], vehicle: "W1", driver: "Ali" } }), /no longer waiting/);
   const g = await rpc("lsh_gio_create", { p_token: LO, p: { docs: ["INV1", "INV2"], vehicle: "wxa 1234", lorryType: "3 ton", driver: "Ali", helper: "Abu" } });
-  assert.equal(g.docNo, "SA/03122026/001"); G1 = g.id;
+  assert.equal(g.docNo, "1503/SA/03122026/001"); G1 = g.id;
   const d = await rpc("lsh_gio", { p_token: LO, p_gio: G1 });
   assert.equal(d.vehicle, "WXA 1234"); assert.equal(d.invoices.length, 2);
   const L = d.lines.map((l) => [l.code, l.batch, l.forDoc, l.qty, l.short]);
@@ -109,7 +109,7 @@ await t("change batch: one invoice (store asks newer) or the whole line; reason 
 await t("a second GIO plans around what the first one holds; cancel puts its invoices back", async () => {
   await rpc("lsh_upload_sales", { p_token: LO, p_rows: [row("INV5", [{ code: "A1", qty: 2, uom: "KAR" }])] });
   const g = await rpc("lsh_gio_create", { p_token: LO, p: { docs: ["INV5"], vehicle: "W2", driver: "Mat" } });
-  assert.equal(g.docNo, "SA/03122026/002"); G2 = g.id;
+  assert.equal(g.docNo, "1503/SA/03122026/002"); G2 = g.id;
   const d = await rpc("lsh_gio", { p_token: LO, p_gio: G2 });
   assert.deepEqual(d.lines.map((l) => [l.batch, l.qty]), [["2027-06", 400]], "2027-03 is all on GIO 1");
   assert.equal(d.batches.A1.find((b) => b.batch === "2027-03"), undefined);
