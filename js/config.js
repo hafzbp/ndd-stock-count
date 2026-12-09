@@ -26,4 +26,4 @@ if (TEST) {
   } catch (e) { }
 }
 
-export var APP_VERSION = "2.27.2";
+export var APP_VERSION = "2.27.3";

@@ -15,6 +15,7 @@ function prevMonth(m) { var d = new Date(m + "T00:00:00"); d.setMonth(d.getMonth
 
 function load() {
   if (S.todayLoading) return; S.todayLoading = true;
+  if (S.hq) S.hq.lsh = null;   // the Stock (LSH) card above refreshes with it (close of the day)
   var T;
   rpc("admin_dcc_today", { p_token: tok(), p_date: null }).then(function (r) {
     T = r; S.todayT = r; S.todayAt = new Date(); var m = monthOf(r.today);

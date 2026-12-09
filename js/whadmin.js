@@ -21,6 +21,41 @@ async function load(key, fn) {
   hooks.render();
 }
 
+/* ---------- close of the day per LSH warehouse (Today card, Daily MB52 upload) ---------- */
+function klHm(ts) { return new Date(ts || Date.now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kuala_Lumpur" }); }
+/* one line per LSH warehouse: closed (when, late), or still open with how its cut-off stands; plus today's evening MB52 */
+export function lshCloseState() {
+  var L = H().lsh;
+  if (!L) { load("lsh", function () { return rpc("admin_lsh", { p_token: tok() }); }); return null; }
+  if (L.error) return null;
+  var now = klHm(L.now), on = (L.branches || []).filter(function (b) { return b.lsh; });
+  if (!on.length) return null;
+  var snap = (L.snapshots || []).find(function (x) { return x.date === L.today; });
+  var rows = on.map(function (b) {
+    var past = now > b.cutoff;
+    return { branch: b.branch, cutoff: b.cutoff, closed: !!b.todayClosed, closedAt: b.closedAt, late: b.late, past: past,
+      evening: !!(snap && klHm(snap.loadedAt) >= b.cutoff) };
+  });
+  return { rows: rows, notClosed: rows.filter(function (r) { return !r.closed; }), snap: snap, now: now };
+}
+export function closePill(r) {
+  return r.closed ? pill("Day closed " + klHm(r.closedAt) + (r.late ? " · late" : ""), r.late ? "warn" : "ok")
+    : r.past ? pill("Not closed · cut-off " + r.cutoff + " passed", "bad") : pill("Day open · cut-off " + r.cutoff, "");
+}
+/* Daily tab, next to the MB52 upload: who has closed, so HQ knows whose comparison the evening file makes now */
+export function lshCloseBanner() {
+  var C = lshCloseState();
+  if (!C) return null;
+  var after = C.rows.some(function (r) { return r.past; });
+  var box = el("div", { class: "banner " + (after && C.notClosed.length ? "warn" : "ok"), style: "margin:6px 0" },
+    el("b", { text: "Close of the day (Stock / LSH): " + (C.rows.length - C.notClosed.length) + " of " + C.rows.length + " closed" }));
+  C.rows.forEach(function (r) { box.append(el("div", { class: "row", style: "gap:8px;margin-top:4px;flex-wrap:wrap" }, el("span", { text: r.branch }), closePill(r))); });
+  box.append(el("div", { class: "small", style: "margin-top:6px" }, C.notClosed.length
+    ? "The evening MB52 (after the cut-off) makes the LSH vs SAP comparison of every closed NDD. An NDD not closed yet gets its comparison when its OM closes; if nobody closes, the app closes it the next day and makes it then."
+    : "Every LSH NDD has closed: the evening MB52 (after the cut-off) makes their LSH vs SAP comparison."));
+  return box;
+}
+
 /* ---------- Overview card (Today tab) ---------- */
 export function lshOverviewCard(app) {
   var L = H().lsh;
@@ -29,12 +64,16 @@ export function lshOverviewCard(app) {
   var on = (L.branches || []).filter(function (b) { return b.lsh; });
   if (!on.length) return;
   var c = el("div", { class: "card" }, el("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, el("h3", { style: "margin:0", text: "Stock (LSH) · " + on.length + " NDD" }), el("button", { class: "link", text: "Open Stock", onclick: function () { S.tab = "stock"; hooks.render(); } })));
+  var C = lshCloseState();
+  if (C) c.append(el("div", { class: "small " + (C.notClosed.some(function (r) { return r.past; }) ? "warnt" : "muted"), style: "margin:6px 0 2px" },
+    C.notClosed.length ? C.notClosed.length + " of " + C.rows.length + " not closed yet" + (C.notClosed.some(function (r) { return r.past; }) ? " · cut-off passed: ask the OM to close, the comparison waits for it" : "") : "Every LSH NDD has closed today",
+    " · evening MB52: " + (C.snap && C.rows.some(function (r) { return r.evening; }) ? "in (" + klHm(C.snap.loadedAt) + ")" : "not yet")));
   on.forEach(function (b) {
     var late = (b.stg || []).filter(function (x) { return x.waiting > 0 && Date.now() - new Date(x.firstAt) > 864e5; }).length;
     c.append(el("div", { class: "row", style: "justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px" },
       el("b", { text: b.branch }),
       el("span", { class: "row", style: "gap:6px;flex-wrap:wrap" },
-        b.todayClosed ? pill("Day closed " + hhmm(b.closedAt).slice(-5) + (b.late ? " · late" : ""), b.late ? "warn" : "ok") : pill("Day open", ""),
+        closePill({ closed: !!b.todayClosed, closedAt: b.closedAt, late: b.late, cutoff: b.cutoff, past: klHm(L.now) > b.cutoff }),
         b.open ? pill(b.open + " open differences", "bad") : pill("No open differences", "ok"),
         late ? pill(late + " invoice(s) in staging > 24 h", "bad") : null)));
   });

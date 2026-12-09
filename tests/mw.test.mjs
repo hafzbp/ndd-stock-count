@@ -219,11 +219,20 @@ await t("OM gives a reason; the same difference next day keeps it and its first 
   const c3 = r.rows.find((x) => x.code === "C3"); assert.equal(c3.status, "open"); assert.equal(c3.since, "2026-12-01");
   assert.equal(r.rows.find((x) => x.code === "A1" && x.area === "gs").status, "match");
 });
-await t("a day nobody closed is closed by the app next day, marked late", async () => {
+await t("evening MB52 while the day is still open: no comparison for that NDD yet", async () => {
+  await setToday("2026-12-03");
+  await snap("2026-12-03", [["A1", 2320], ["A1", 100, true], ["B2", 500], ["B2", 60, true], ["C3", 30]], "2026-12-03T17:00:00+08:00");
+  assert.equal((await q(`select count(*)::int n from public.lsh_recon where day = '2026-12-03'`))[0].n, 0);
+  const o = await rpc("admin_lsh", { p_token: OWNER }); const sa = o.branches.find((b) => b.branch === "NDD Shah Alam");
+  assert.ok(!sa.todayClosed); assert.equal(sa.cutoff, "16:00");
+});
+await t("a day nobody closed is closed by the app next day, marked late, and gets its comparison from that evening's MB52", async () => {
   await setToday("2026-12-04"); await setNow("2026-12-04T08:00:00+08:00");
   const d = await rpc("lsh_today", { p_token: I().LOTOK }); assert.equal(d.day, "2026-12-04");
   const [x] = await q(`select late, auto, closed_by_name from public.lsh_days where branch = 'NDD Shah Alam' and day = '2026-12-03'`);
   assert.equal(x.late, true); assert.equal(x.auto, true);
+  const r = await rpc("admin_lsh_recon", { p_token: OWNER, p_branch: "NDD Shah Alam", p_day: "2026-12-03" });
+  assert.ok(r.rows.length > 0); assert.equal(r.rows.find((y) => y.code === "A1" && y.area === "gs").status, "match");
   const o = await rpc("admin_lsh", { p_token: OWNER }); const sa = o.branches.find((b) => b.branch === "NDD Shah Alam");
   assert.equal(sa.onTime.days, 3); assert.equal(sa.onTime.late, 1);
 });

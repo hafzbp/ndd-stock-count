@@ -5,6 +5,7 @@ import { el, fmt, tsTxt, msg, errText, openModal, closeModal } from "./ui.js";
 import { loadAdmin, docsFrom } from "./master.js";
 import { deleteCountsModal, stopDaily } from "./hqreset.js";
 import { mb52Card } from "./setup.js";
+import { lshCloseBanner } from "./whadmin.js";
 import { dayStatus, clsTag, renderDccStats } from "./dcc.js";
 import { exportDailyReport, dailyPdf, dailySkus, dailyTotals } from "./export.js";
 
@@ -29,13 +30,14 @@ export function renderDaily(app) {
   /* daily stock upload */
   /* daily counts are released by HQ's MB52 of the day: the file must be today's */
   var released = snap && snap.date === today;
-  app.append(mb52Card("Daily stock (MB52)", function () { S.dcc = null; S.todayT = null; hooks.render(); }, { daily: {
+  app.append(mb52Card("Daily stock (MB52)", function () { S.dcc = null; S.todayT = null; if (S.hq) S.hq.lsh = null; hooks.render(); }, { daily: {
     date: function () { return today; },
     info: snap ? "Latest: stock date " + niceDate(snap.date) + " · uploaded " + tsTxt(snap.loadedAt) : "No daily stock uploaded yet.",
     extra: el("div", {}, released
       ? el("div", { class: "banner ok", style: "margin:6px 0" }, "Today's daily counts are released (MB52 uploaded " + tsTxt(snap.loadedAt) + "). A corrected file replaces today's system stock.")
       : el("div", { class: "banner warn", style: "margin:6px 0" }, "Not released yet: warehouses can't start today's daily count. Upload the MB52 to start daily counts - pull it today (stock date " + niceDate(today) + ")."),
-      el("div", { class: "small muted", style: "margin:4px 0 6px" }, "Stock date: today, " + niceDate(today) + ". Released late? Each warehouse still gets its full window length from the upload.")) } }));
+      el("div", { class: "small muted", style: "margin:4px 0 6px" }, "Stock date: today, " + niceDate(today) + ". Released late? Each warehouse still gets its full window length from the upload."),
+      lshCloseBanner()) } }));
 
   /* day overview */
   var rows = D.rows || [], st = rows.map(function (r) { return dayStatus(r, d, today); });
